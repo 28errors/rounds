@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const apiDir = path.resolve(here, '../api');
-const python = path.join(apiDir, '.venv', 'Scripts', 'python.exe');
+// Windows venv layout vs POSIX; the CI e2e job creates api/.venv the same way.
+const python = process.platform === 'win32'
+  ? path.join(apiDir, '.venv', 'Scripts', 'python.exe')
+  : path.join(apiDir, '.venv', 'bin', 'python');
 
 const env = {
   ...process.env,

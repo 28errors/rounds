@@ -51,7 +51,8 @@ export default function SupervisorDashboardScreen() {
 
   useEffect(() => {
     if (!allowed) return undefined;
-    loadLive();
+    // Deferred: keeps the effect body free of synchronous setState (cascading renders).
+    queueMicrotask(loadLive);
     const timer = setInterval(loadLive, POLL_MS);
     return () => clearInterval(timer);
   }, [allowed, loadLive]);

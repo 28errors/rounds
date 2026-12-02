@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -42,7 +42,7 @@ def seed_fixture(db):
 def scan_payload(checkpoint_id, scanned_at=None, client_id=None) -> dict:
     return {
         "checkpoint_id": str(checkpoint_id),
-        "scanned_at": (scanned_at or datetime.now(timezone.utc)).isoformat(),
+        "scanned_at": (scanned_at or datetime.now(UTC)).isoformat(),
         "client_id": client_id or uuid4().hex,
     }
 
@@ -123,7 +123,7 @@ def test_clock_skew_is_flagged(api, seed, make_user, auth_headers):
     resp = api.post(
         f"/rounds/{round_id}/scans",
         json=scan_payload(
-            checkpoints[0].id, scanned_at=datetime.now(timezone.utc) - timedelta(minutes=10)
+            checkpoints[0].id, scanned_at=datetime.now(UTC) - timedelta(minutes=10)
         ),
         headers=headers,
     )

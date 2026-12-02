@@ -2,10 +2,10 @@ from datetime import datetime
 from uuid import UUID
 
 import sqlalchemy as sa
-from sqlalchemy.exc import IntegrityError
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from redis import Redis
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.core.audit import add_audit

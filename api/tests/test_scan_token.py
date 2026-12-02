@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -43,7 +43,7 @@ def seed_fixture(db):
 def token_payload(qr_token, scanned_at=None, client_id=None) -> dict:
     return {
         "qr_token": qr_token,
-        "scanned_at": (scanned_at or datetime.now(timezone.utc)).isoformat(),
+        "scanned_at": (scanned_at or datetime.now(UTC)).isoformat(),
         "client_id": client_id or uuid4().hex,
     }
 

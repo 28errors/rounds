@@ -46,11 +46,11 @@ def create_app(routers: Sequence[APIRouter] = DEFAULT_ROUTERS) -> FastAPI:
         status = {"db": "ok", "redis": "ok"}
         try:
             session.execute(sa.text("SELECT 1"))
-        except Exception:
+        except Exception:  # noqa: BLE001 - readiness probe reports the failure instead of raising
             status["db"] = "error"
         try:
             redis_client.ping()
-        except Exception:
+        except Exception:  # noqa: BLE001 - readiness probe reports the failure instead of raising
             status["redis"] = "error"
         return JSONResponse(status_code=503 if "error" in status.values() else 200, content=status)
 

@@ -1,10 +1,10 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.models.patrol import Checkpoint, Route, RouteCheckpoint, Round, Scan, Site
+from app.models.patrol import Checkpoint, Round, Route, RouteCheckpoint, Scan, Site
 from app.routers.patrol import router as patrol_router
 
 
@@ -39,7 +39,7 @@ def seed_fixture(db):
 
 
 def add_round(db, route, guard, status="in_progress", offset_minutes=0, scan_points=()) -> Round:
-    started_at = datetime.now(timezone.utc) + timedelta(minutes=offset_minutes)
+    started_at = datetime.now(UTC) + timedelta(minutes=offset_minutes)
     round_ = Round(
         route_id=route.id,
         guard_id=guard.id,

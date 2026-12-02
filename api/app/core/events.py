@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from redis import Redis
 
@@ -12,6 +12,6 @@ def publish(redis: Redis, event: str, payload: dict) -> str:
         {
             "event": event,
             "payload": json.dumps(payload, default=str),
-            "at": datetime.now(timezone.utc).isoformat(),
+            "at": datetime.now(UTC).isoformat(),
         },
     )

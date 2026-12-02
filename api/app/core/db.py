@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from redis import Redis
 from sqlalchemy.engine import Engine
@@ -11,7 +11,7 @@ _engine: Engine | None = None
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def get_engine() -> Engine:

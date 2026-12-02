@@ -8,7 +8,7 @@ honestly reported.
 | 1 | API, database, auth | ✅ done — suite green; live compose check deferred (below) |
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
 | 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
-| 4 | CI/CD + security scanning | ✅ done — all lanes green on main; OWASP first full NVD download pending key activation (below) |
+| 4 | CI/CD + security scanning | ✅ done — all four pipelines green on main (api 2m27s, web 1m44s, worker incl. OWASP/NVD 6m11s, security 12s) |
 | 5 | Kubernetes (kind) | pending — needs Docker/virtualization |
 | 6 | Monitoring (Prometheus/Grafana) | pending |
 | 7 | Backup, recovery, HA | pending |
@@ -57,7 +57,8 @@ honestly reported.
 ## Phase 4 — what is verified
 
 - Four GitHub Actions workflows (SHA-pinned actions), parent-verified green on
-  `main` (api 2m11s, web 1m45s, security 17s; worker pending the NVD note below):
+  `main` (api, web, security; worker 6m11s including the first full NVD
+  database download — later runs reuse the cached database):
   - `api` — ruff, 62 pytest, pip-audit (0 known vulns), image build → Trivy
     HIGH/CRITICAL gate → GHCR.
   - `web` — eslint, 37 vitest tests, npm audit (0 vulnerabilities), production
@@ -132,11 +133,11 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   browser (the dev-mode e2e runs without the SW active).
 - The e2e boots the API with COOKIE_SECURE=false (plain-http localhost only);
   production keeps the default true behind TLS.
-- OWASP dependency-check: the free NVD API key is set (repo secret
-  `NVD_API_KEY`); the first full NVD download runs on the next worker CI pass
-  once NVD activates the key (signup → activation email). Until then the owasp
-  job fails fast with `NoDataException`; Trivy's Java scan gates the same CVEs
-  in the meantime (it caught the jackson/netty findings above).
+- OWASP dependency-check is fully live: the free NVD API key (repo secret
+  `NVD_API_KEY`, mapped explicitly into the step env — Actions does not
+  auto-inject secrets) completed the first full NVD download and the job passed
+  (20:55:48Z). Trivy's Java scan remains the redundant second gate (it caught
+  the jackson/netty findings before OWASP was keyed).
 - Phase 3: consumer-group + dedupe semantics were verified against a fakeredis TCP
   server; the real-Redis/compose run (and the worker image build) remains deferred
   with virtualization.

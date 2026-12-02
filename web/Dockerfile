@@ -6,8 +6,9 @@ COPY . .
 RUN npm run build
 
 # Floating stable tag + the CI image job's pull:true keep the alpine base patched
-# (the Trivy HIGH/CRITICAL gate enforces it).
+# (the Trivy HIGH/CRITICAL gate enforces it); apk upgrade closes the remaining lag.
 FROM nginx:stable-alpine
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80

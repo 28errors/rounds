@@ -5,6 +5,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN useradd --create-home --uid 10001 rounds
 
+# Official tags can lag Debian security fixes by days - upgrade OS packages at build
+# so the Trivy HIGH/CRITICAL gate stays green regardless of tag staleness.
+RUN apt-get update \
+    && apt-get -y upgrade \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 COPY pyproject.toml ./

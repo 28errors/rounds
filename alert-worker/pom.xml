@@ -13,7 +13,8 @@
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <lettuce.version>6.5.1.RELEASE</lettuce.version>
-    <jackson.version>2.17.2</jackson.version>
+    <!-- Trivy gate: jackson 2.17 and netty 4.1.135 carried HIGH/CRITICAL CVEs. -->
+    <jackson.version>2.21.7</jackson.version>
     <junit.version>5.10.3</junit.version>
   </properties>
 
@@ -23,7 +24,7 @@
       <dependency>
         <groupId>io.netty</groupId>
         <artifactId>netty-bom</artifactId>
-        <version>4.1.135.Final</version>
+        <version>4.1.137.Final</version>
         <type>pom</type>
         <scope>import</scope>
       </dependency>

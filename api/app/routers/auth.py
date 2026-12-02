@@ -59,7 +59,7 @@ def _set_refresh_cookie(response: Response, token: str, days: int) -> None:
         max_age=days * 86400,
         path="/auth",
         httponly=True,
-        secure=True,
+        secure=get_settings().cookie_secure,
         samesite="lax",
     )
 

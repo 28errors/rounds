@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rounds-api"
+version = "0.1.0"
+description = "Rounds patrol and incident API"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "sqlmodel>=0.0.22",
+    "alembic>=1.13",
+    "pydantic-settings>=2.4",
+    "pyjwt>=2.9",
+    "argon2-cffi>=23.1",
+    "redis>=5.0",
+    "psycopg[binary]>=3.2",
+    "qrcode>=8.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "fakeredis>=2.23",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
+from typing import Callable
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from redis import Redis
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -60,6 +62,12 @@ class RoundRead(BaseModel):
 
 class ScanCreate(BaseModel):
     checkpoint_id: UUID
+    scanned_at: datetime
+    client_id: str = Field(min_length=8, max_length=64)
+
+
+class ScanTokenCreate(BaseModel):
+    qr_token: str = Field(min_length=8, max_length=128)
     scanned_at: datetime
     client_id: str = Field(min_length=8, max_length=64)
 
@@ -174,6 +182,72 @@ def start_round(
     return _round_body(round_)
 
 
+ROUND_STATUSES = ("in_progress", "completed", "missed")
+
+
+@router.get("/rounds/active")
+def get_active_round(
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role("guard")),
+) -> dict:
+    round_ = session.exec(
+        select(Round)
+        .where(Round.guard_id == user.id, Round.status == "in_progress")
+        .order_by(Round.started_at.desc())
+    ).first()
+    if round_ is None:
+        return {"round": None}
+    scans = session.exec(
+        select(Scan).where(Scan.round_id == round_.id).order_by(Scan.scanned_at)
+    ).all()
+    body = _round_body(round_).model_dump(mode="json")
+    body["scans"] = [
+        {
+            "id": str(scan.id),
+            "checkpoint_id": str(scan.checkpoint_id),
+            "scanned_at": _utc(scan.scanned_at).isoformat(),
+            "flags": list(scan.flags),
+        }
+        for scan in scans
+    ]
+    return {"round": body}
+
+
+@router.get("/rounds")
+def list_rounds(
+    status: str | None = None,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role("supervisor", "admin")),
+) -> list[dict]:
+    if status is not None and status not in ROUND_STATUSES:
+        raise HTTPException(status_code=422, detail="invalid_status")
+    statement = select(Round).order_by(Round.started_at.desc())
+    if status is not None:
+        statement = statement.where(Round.status == status)
+    rounds = list(session.exec(statement).all())
+
+    counts: dict[UUID, int] = {}
+    names: dict[UUID, str] = {}
+    if rounds:
+        rows = session.exec(
+            select(Scan.round_id, func.count(Scan.id))
+            .where(Scan.round_id.in_([round_.id for round_ in rounds]))
+            .group_by(Scan.round_id)
+        ).all()
+        counts = {round_id: count for round_id, count in rows}
+        guard_ids = {round_.guard_id for round_ in rounds}
+        guards = session.exec(select(User).where(User.id.in_(guard_ids))).all()
+        names = {guard.id: guard.name for guard in guards}
+
+    items: list[dict] = []
+    for round_ in rounds:
+        item = _round_body(round_).model_dump(mode="json")
+        item["guard_name"] = names.get(round_.guard_id)
+        item["scan_count"] = counts.get(round_.id, 0)
+        items.append(item)
+    return items
+
+
 @router.get("/rounds/{round_id}")
 def get_round(
     round_id: UUID,
@@ -197,18 +271,30 @@ def get_round(
     return body
 
 
-@router.post("/rounds/{round_id}/scans", response_model=None, status_code=201)
-def create_scan(
-    round_id: UUID,
-    body: ScanCreate,
-    response: Response,
-    session: Session = Depends(get_session),
-    redis_client: Redis = Depends(get_redis),
-    user: User = Depends(require_role("guard")),
-) -> dict:
-    round_ = _round_or_404(session, round_id, user)
+def _checkpoint_or_404(session: Session, checkpoint_id: UUID) -> Checkpoint:
+    checkpoint = session.get(Checkpoint, checkpoint_id)
+    if checkpoint is None:
+        raise HTTPException(status_code=404, detail="checkpoint_not_found")
+    return checkpoint
 
-    replay = session.exec(select(Scan).where(Scan.client_id == body.client_id)).first()
+
+def _checkpoint_by_token(session: Session, qr_token: str) -> Checkpoint:
+    checkpoint = session.exec(select(Checkpoint).where(Checkpoint.qr_token == qr_token)).first()
+    if checkpoint is None:
+        raise HTTPException(status_code=404, detail="unknown_token")
+    return checkpoint
+
+
+def _record_scan(
+    session: Session,
+    redis_client: Redis,
+    response: Response,
+    round_: Round,
+    resolve_checkpoint: Callable[[], Checkpoint],
+    scanned_at: datetime,
+    client_id: str,
+) -> dict:
+    replay = session.exec(select(Scan).where(Scan.client_id == client_id)).first()
     if replay is not None:
         response.status_code = 200
         response.headers["Idempotent-Replay"] = "true"
@@ -217,20 +303,21 @@ def create_scan(
     if round_.status != "in_progress":
         raise HTTPException(status_code=409, detail="round_not_active")
 
+    checkpoint = resolve_checkpoint()
     link = session.exec(
         select(RouteCheckpoint).where(
             RouteCheckpoint.route_id == round_.route_id,
-            RouteCheckpoint.checkpoint_id == body.checkpoint_id,
+            RouteCheckpoint.checkpoint_id == checkpoint.id,
         )
     ).first()
     if link is None:
         raise HTTPException(status_code=422, detail="checkpoint_not_on_route")
 
-    scanned_at = _utc(body.scanned_at)
+    scanned_at = _utc(scanned_at)
     existing = session.exec(select(Scan).where(Scan.round_id == round_.id)).all()
 
     for scan in existing:
-        if scan.checkpoint_id != body.checkpoint_id:
+        if scan.checkpoint_id != checkpoint.id:
             continue
         delta = abs((_utc(scan.scanned_at) - scanned_at).total_seconds())
         if delta <= DUPLICATE_WINDOW_SECONDS:
@@ -251,9 +338,9 @@ def create_scan(
 
     scan = Scan(
         round_id=round_.id,
-        checkpoint_id=body.checkpoint_id,
+        checkpoint_id=checkpoint.id,
         scanned_at=scanned_at,
-        client_id=body.client_id,
+        client_id=client_id,
         flags=flags,
     )
     session.add(scan)
@@ -262,7 +349,7 @@ def create_scan(
     except IntegrityError:
         # Two concurrent requests with the same client_id: the loser replays.
         session.rollback()
-        winner = session.exec(select(Scan).where(Scan.client_id == body.client_id)).first()
+        winner = session.exec(select(Scan).where(Scan.client_id == client_id)).first()
         if winner is None:
             raise
         response.status_code = 200
@@ -276,12 +363,54 @@ def create_scan(
             "scan_id": str(scan.id),
             "round_id": str(round_.id),
             "checkpoint_id": str(scan.checkpoint_id),
-            "guard_id": str(user.id),
+            "guard_id": str(round_.guard_id),
             "scanned_at": _utc(scan.scanned_at).isoformat(),
             "flags": list(scan.flags),
         },
     )
     return _scan_body(scan)
+
+
+@router.post("/rounds/{round_id}/scans", response_model=None, status_code=201)
+def create_scan(
+    round_id: UUID,
+    body: ScanCreate,
+    response: Response,
+    session: Session = Depends(get_session),
+    redis_client: Redis = Depends(get_redis),
+    user: User = Depends(require_role("guard")),
+) -> dict:
+    round_ = _round_or_404(session, round_id, user)
+    return _record_scan(
+        session,
+        redis_client,
+        response,
+        round_,
+        lambda: _checkpoint_or_404(session, body.checkpoint_id),
+        body.scanned_at,
+        body.client_id,
+    )
+
+
+@router.post("/rounds/{round_id}/scan-token", response_model=None, status_code=201)
+def create_scan_by_token(
+    round_id: UUID,
+    body: ScanTokenCreate,
+    response: Response,
+    session: Session = Depends(get_session),
+    redis_client: Redis = Depends(get_redis),
+    user: User = Depends(require_role("guard")),
+) -> dict:
+    round_ = _round_or_404(session, round_id, user)
+    return _record_scan(
+        session,
+        redis_client,
+        response,
+        round_,
+        lambda: _checkpoint_by_token(session, body.qr_token),
+        body.scanned_at,
+        body.client_id,
+    )
 
 
 @router.post("/rounds/{round_id}/complete", response_model=RoundRead)

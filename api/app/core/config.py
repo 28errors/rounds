@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     jwt_secret: str
     access_token_minutes: int = 15
     refresh_session_days: int = 30
+    cookie_secure: bool = True
     login_rate_limit_per_minute: int = 5
     scan_base_url: str = "https://scan.example.invalid"
     cors_origins: Annotated[list[str], NoDecode] = []

@@ -19,4 +19,5 @@ scripts/out/
 htmlcov/
 build/
 dist/
+*.egg-info/
 

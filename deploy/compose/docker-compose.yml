@@ -1,0 +1,38 @@
+# Local dev only. Image digests are to be pinned once Docker is available on the dev
+# machine; this file is review-verified, not yet executed.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rounds
+      POSTGRES_PASSWORD: rounds_dev
+      POSTGRES_DB: rounds
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rounds -d rounds"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ../../api
+    env_file: ../../.env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:

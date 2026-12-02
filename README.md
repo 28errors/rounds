@@ -1,5 +1,10 @@
 # Rounds
 
+[![api](https://github.com/28errors/rounds/actions/workflows/api.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/api.yml)
+[![web](https://github.com/28errors/rounds/actions/workflows/web.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/web.yml)
+[![worker](https://github.com/28errors/rounds/actions/workflows/worker.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/worker.yml)
+[![security](https://github.com/28errors/rounds/actions/workflows/security.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/security.yml)
+
 > Working name — trademark/domain check pending.
 
 Patrol and incident app for security teams. Guards scan patrol checkpoints and file
@@ -16,6 +21,7 @@ FastAPI (Python) · alert-worker (Java) · React PWA · PostgreSQL · Redis Stre
 Phase 1 (API, database, auth) — **done** (suite green; live Docker Compose check deferred — see [`STATUS.md`](STATUS.md)).
 Phase 2 (frontend PWA) — **done** (37 web tests + offline e2e green; camera path device-test pending — see [`STATUS.md`](STATUS.md)).
 Phase 3 (Java alert-worker) — **done** (18 JUnit tests + full-stack demo: skipped/overdue rounds escalate guard → supervisors → admins; two replicas, no double alerts).
+Phase 4 (CI/CD + security scanning) — **done** (four SHA-pinned pipelines: tests, lint, e2e, pip-audit, npm audit, gitleaks, Trivy image gates, OWASP dependency-check; canary-proven — see [`STATUS.md`](STATUS.md)).
 
 ## Run locally
 

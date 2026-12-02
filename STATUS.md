@@ -8,7 +8,7 @@ honestly reported.
 | 1 | API, database, auth | ✅ done — suite green; live compose check deferred (below) |
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
 | 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
-| 4 | CI/CD + security scanning | pending |
+| 4 | CI/CD + security scanning | ✅ done — all lanes green on main; OWASP first full NVD download pending key activation (below) |
 | 5 | Kubernetes (kind) | pending — needs Docker/virtualization |
 | 6 | Monitoring (Prometheus/Grafana) | pending |
 | 7 | Backup, recovery, HA | pending |
@@ -54,6 +54,28 @@ honestly reported.
 - Worker boots survive a shared consumer group (second replica joins with the group
   already existing).
 
+## Phase 4 — what is verified
+
+- Four GitHub Actions workflows (SHA-pinned actions), parent-verified green on
+  `main` (api 2m11s, web 1m45s, security 17s; worker pending the NVD note below):
+  - `api` — ruff, 62 pytest, pip-audit (0 known vulns), image build → Trivy
+    HIGH/CRITICAL gate → GHCR.
+  - `web` — eslint, 37 vitest tests, npm audit (0 vulnerabilities), production
+    build, Playwright offline e2e → image → Trivy → GHCR.
+  - `worker` — 18 JUnit tests, OWASP dependency-check (fail CVSS ≥ 7) → image →
+    Trivy → GHCR.
+  - `security` — gitleaks over the full history on every push/PR (13s).
+- The gates bite for real: the first CI round failed on genuine findings — stale
+  OS layers in the official base tags (zlib CVE-2026-85091 et al.) plus netty and
+  jackson CVEs inside the worker jar — fixed with build-time OS upgrades in all
+  three Dockerfiles, jackson 2.21.7, and a netty-bom 4.1.137.Final pin, then
+  re-verified green.
+- Canary proof (PR #1, closed unmerged): a planted random AKIA-style key failed
+  gitleaks in 11s and a planted vulnerable dependency failed the web audit gate,
+  while the untouched pipelines passed around them.
+- Parent-run before ship: ruff clean, 62 + 37 + 18 tests green, actionlint clean
+  on all four workflows, npm audit 0, gitleaks guard clean, local e2e green.
+
 ## How to run right now
 
 API + data:
@@ -97,8 +119,9 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   violation; not tested under true parallel load.
 - Machine JDK is 1.8 and Maven is absent — Phase 3 requires Temurin JDK 21 + Maven
   (free; owner confirmation planned per project ground rules).
-- gitleaks runs locally before every push (binary outside the repo at
-  `../rounds-orchestration/bin/gitleaks.exe`) until CI has it (Phase 4).
+- gitleaks: local guard runs before every push (binary outside the repo at
+  `../rounds-orchestration/bin/gitleaks.exe`) AND a CI lane now scans every
+  push/PR over the full history (Phase 4).
 - "Rounds" is a working name: trademark/domain check is the owner's open task.
 - QR sheets render without Pillow (stdlib 1-bit PNG encoder); verified in a browser,
   not yet printed on paper.
@@ -109,9 +132,11 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   browser (the dev-mode e2e runs without the SW active).
 - The e2e boots the API with COOKIE_SECURE=false (plain-http localhost only);
   production keeps the default true behind TLS.
-- npm audit: remaining findings are dev/build-time only (vitest/tinypool and the
-  workbox-build chain); the vitest major bump is scheduled with the Phase 4 CI
-  audit step.
+- OWASP dependency-check: the free NVD API key is set (repo secret
+  `NVD_API_KEY`); the first full NVD download runs on the next worker CI pass
+  once NVD activates the key (signup → activation email). Until then the owasp
+  job fails fast with `NoDataException`; Trivy's Java scan gates the same CVEs
+  in the meantime (it caught the jackson/netty findings above).
 - Phase 3: consumer-group + dedupe semantics were verified against a fakeredis TCP
   server; the real-Redis/compose run (and the worker image build) remains deferred
   with virtualization.

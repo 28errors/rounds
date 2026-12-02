@@ -4,7 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PYTHON = path.resolve(here, '../../../api/.venv/Scripts/python.exe');
+const PYTHON = path.resolve(
+  here,
+  '../../../api/.venv',
+  process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python',
+);
 const DB_PATH = path.resolve(here, '../../../api/e2e.db');
 
 function dbRows(sql) {

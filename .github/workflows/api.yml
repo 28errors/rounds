@@ -51,6 +51,8 @@ jobs:
           file: api/Dockerfile
           push: ${{ github.ref == 'refs/heads/main' }}
           load: ${{ github.ref != 'refs/heads/main' }}
+          # pull: refresh the floating base-image tag so OS CVE fixes flow in.
+          pull: true
           tags: |
             ghcr.io/28errors/rounds-api:main
             ghcr.io/28errors/rounds-api:latest

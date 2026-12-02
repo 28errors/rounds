@@ -40,8 +40,10 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: alert-worker/pom.xml
-      # Pulls the NVD feed on first run; no API key, so expect several minutes.
-      - run: mvn --batch-mode org.owasp:dependency-check-maven:13.0.0:check -DfailBuildOnCVSS=7
+      # dependency-check 13 requires an NVD API key for the NVD feed; until the owner
+      # adds the free NVD_API_KEY secret, scan via the anonymous Sonatype OSS Index.
+      # Upgrade path: swap -DnvdApiFeed=false for -DnvdApiKey=${{ secrets.NVD_API_KEY }}.
+      - run: mvn --batch-mode org.owasp:dependency-check-maven:13.0.0:check -DfailBuildOnCVSS=7 -DnvdApiFeed=false
         working-directory: alert-worker
 
   image:
@@ -71,6 +73,8 @@ jobs:
           file: alert-worker/Dockerfile
           push: ${{ github.ref == 'refs/heads/main' }}
           load: ${{ github.ref != 'refs/heads/main' }}
+          # pull: refresh the floating base-image tag so OS CVE fixes flow in.
+          pull: true
           tags: |
             ghcr.io/28errors/rounds-worker:main
             ghcr.io/28errors/rounds-worker:latest

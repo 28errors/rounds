@@ -17,6 +17,19 @@
     <junit.version>5.10.3</junit.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- Trivy gate: lettuce's transitive netty carried HIGH CVEs; pin the fixed line. -->
+      <dependency>
+        <groupId>io.netty</groupId>
+        <artifactId>netty-bom</artifactId>
+        <version>4.1.135.Final</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.lettuce</groupId>

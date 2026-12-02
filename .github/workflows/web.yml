@@ -25,8 +25,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
-      # No lint script in package.json yet; the gate turns on the moment one lands.
-      - run: npm run lint --if-present
+      - run: npm run lint
         working-directory: web
       - run: npm test
         working-directory: web
@@ -77,6 +76,8 @@ jobs:
           file: web/Dockerfile
           push: ${{ github.ref == 'refs/heads/main' }}
           load: ${{ github.ref != 'refs/heads/main' }}
+          # pull: refresh the floating base-image tag so OS CVE fixes flow in.
+          pull: true
           tags: |
             ghcr.io/28errors/rounds-web:main
             ghcr.io/28errors/rounds-web:latest

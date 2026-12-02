@@ -1,0 +1,312 @@
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+from redis import Redis
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from app.core.db import get_redis, get_session, utcnow
+from app.core.events import publish
+from app.core.security import get_current_user, require_role
+from app.models.patrol import Checkpoint, Route, RouteCheckpoint, Round, Scan, Site
+from app.models.user import User
+
+router = APIRouter(tags=["patrol"])
+
+DUPLICATE_WINDOW_SECONDS = 60
+CLOCK_SKEW_SECONDS = 300
+
+
+def _utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+class SiteRead(BaseModel):
+    id: UUID
+    name: str
+
+
+class CheckpointRead(BaseModel):
+    id: UUID
+    name: str
+    position: int
+
+
+class RouteRead(BaseModel):
+    id: UUID
+    name: str
+    interval_minutes: int
+    grace_minutes: int
+    checkpoints: list[CheckpointRead]
+
+
+class RoundStart(BaseModel):
+    route_id: UUID
+
+
+class RoundRead(BaseModel):
+    id: UUID
+    route_id: UUID
+    guard_id: UUID
+    started_at: datetime
+    due_by: datetime
+    completed_at: datetime | None = None
+    status: str
+
+
+class ScanCreate(BaseModel):
+    checkpoint_id: UUID
+    scanned_at: datetime
+    client_id: str = Field(min_length=8, max_length=64)
+
+
+def _round_or_404(session: Session, round_id: UUID, user: User) -> Round:
+    round_ = session.get(Round, round_id)
+    if round_ is None or (user.role == "guard" and round_.guard_id != user.id):
+        raise HTTPException(status_code=404, detail="round_not_found")
+    return round_
+
+
+def _round_body(round_: Round) -> RoundRead:
+    return RoundRead(
+        id=round_.id,
+        route_id=round_.route_id,
+        guard_id=round_.guard_id,
+        started_at=_utc(round_.started_at),
+        due_by=_utc(round_.due_by),
+        completed_at=_utc(round_.completed_at) if round_.completed_at else None,
+        status=round_.status,
+    )
+
+
+def _scan_body(scan: Scan) -> dict:
+    return {
+        "id": str(scan.id),
+        "round_id": str(scan.round_id),
+        "checkpoint_id": str(scan.checkpoint_id),
+        "scanned_at": _utc(scan.scanned_at).isoformat(),
+        "received_at": _utc(scan.received_at).isoformat(),
+        "client_id": scan.client_id,
+        "flags": list(scan.flags),
+    }
+
+
+@router.get("/sites", response_model=list[SiteRead])
+def list_sites(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[Site]:
+    return list(session.exec(select(Site).order_by(Site.name)).all())
+
+
+@router.get("/sites/{site_id}/routes", response_model=list[RouteRead])
+def list_site_routes(
+    site_id: UUID,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[RouteRead]:
+    if session.get(Site, site_id) is None:
+        raise HTTPException(status_code=404, detail="site_not_found")
+    routes = session.exec(
+        select(Route).where(Route.site_id == site_id).order_by(Route.name)
+    ).all()
+    result: list[RouteRead] = []
+    for route in routes:
+        rows = session.exec(
+            select(RouteCheckpoint, Checkpoint)
+            .join(Checkpoint, Checkpoint.id == RouteCheckpoint.checkpoint_id)
+            .where(RouteCheckpoint.route_id == route.id)
+            .order_by(RouteCheckpoint.position)
+        ).all()
+        result.append(
+            RouteRead(
+                id=route.id,
+                name=route.name,
+                interval_minutes=route.interval_minutes,
+                grace_minutes=route.grace_minutes,
+                checkpoints=[
+                    CheckpointRead(id=checkpoint.id, name=checkpoint.name, position=link.position)
+                    for link, checkpoint in rows
+                ],
+            )
+        )
+    return result
+
+
+@router.post("/rounds", response_model=RoundRead, status_code=201)
+def start_round(
+    body: RoundStart,
+    session: Session = Depends(get_session),
+    redis_client: Redis = Depends(get_redis),
+    user: User = Depends(require_role("guard")),
+) -> RoundRead:
+    route = session.get(Route, body.route_id)
+    if route is None:
+        raise HTTPException(status_code=404, detail="route_not_found")
+    started_at = utcnow()
+    round_ = Round(
+        route_id=route.id,
+        guard_id=user.id,
+        started_at=started_at,
+        due_by=started_at + timedelta(minutes=route.interval_minutes),
+        status="in_progress",
+    )
+    session.add(round_)
+    session.commit()
+    session.refresh(round_)
+    publish(
+        redis_client,
+        "round.started",
+        {
+            "round_id": str(round_.id),
+            "route_id": str(route.id),
+            "site_id": str(route.site_id),
+            "guard_id": str(user.id),
+            "interval_minutes": route.interval_minutes,
+            "grace_minutes": route.grace_minutes,
+            "due_at": _utc(round_.due_by).isoformat(),
+        },
+    )
+    return _round_body(round_)
+
+
+@router.get("/rounds/{round_id}")
+def get_round(
+    round_id: UUID,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> dict:
+    round_ = _round_or_404(session, round_id, user)
+    scans = session.exec(
+        select(Scan).where(Scan.round_id == round_.id).order_by(Scan.scanned_at)
+    ).all()
+    body = _round_body(round_).model_dump(mode="json")
+    body["scans"] = [
+        {
+            "id": str(scan.id),
+            "checkpoint_id": str(scan.checkpoint_id),
+            "scanned_at": _utc(scan.scanned_at).isoformat(),
+            "flags": list(scan.flags),
+        }
+        for scan in scans
+    ]
+    return body
+
+
+@router.post("/rounds/{round_id}/scans", response_model=None, status_code=201)
+def create_scan(
+    round_id: UUID,
+    body: ScanCreate,
+    response: Response,
+    session: Session = Depends(get_session),
+    redis_client: Redis = Depends(get_redis),
+    user: User = Depends(require_role("guard")),
+) -> dict:
+    round_ = _round_or_404(session, round_id, user)
+
+    replay = session.exec(select(Scan).where(Scan.client_id == body.client_id)).first()
+    if replay is not None:
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+        return _scan_body(replay)
+
+    if round_.status != "in_progress":
+        raise HTTPException(status_code=409, detail="round_not_active")
+
+    link = session.exec(
+        select(RouteCheckpoint).where(
+            RouteCheckpoint.route_id == round_.route_id,
+            RouteCheckpoint.checkpoint_id == body.checkpoint_id,
+        )
+    ).first()
+    if link is None:
+        raise HTTPException(status_code=422, detail="checkpoint_not_on_route")
+
+    scanned_at = _utc(body.scanned_at)
+    existing = session.exec(select(Scan).where(Scan.round_id == round_.id)).all()
+
+    for scan in existing:
+        if scan.checkpoint_id != body.checkpoint_id:
+            continue
+        delta = abs((_utc(scan.scanned_at) - scanned_at).total_seconds())
+        if delta <= DUPLICATE_WINDOW_SECONDS:
+            response.status_code = 200
+            return {"status": "duplicate_ignored", "scan_id": str(scan.id)}
+
+    positions = {
+        row.checkpoint_id: row.position
+        for row in session.exec(
+            select(RouteCheckpoint).where(RouteCheckpoint.route_id == round_.route_id)
+        ).all()
+    }
+    flags: list[str] = []
+    if any(positions.get(scan.checkpoint_id, 0) > link.position for scan in existing):
+        flags.append("out_of_order")
+    if abs((scanned_at - utcnow()).total_seconds()) > CLOCK_SKEW_SECONDS:
+        flags.append("clock_skew")
+
+    scan = Scan(
+        round_id=round_.id,
+        checkpoint_id=body.checkpoint_id,
+        scanned_at=scanned_at,
+        client_id=body.client_id,
+        flags=flags,
+    )
+    session.add(scan)
+    try:
+        session.commit()
+    except IntegrityError:
+        # Two concurrent requests with the same client_id: the loser replays.
+        session.rollback()
+        winner = session.exec(select(Scan).where(Scan.client_id == body.client_id)).first()
+        if winner is None:
+            raise
+        response.status_code = 200
+        response.headers["Idempotent-Replay"] = "true"
+        return _scan_body(winner)
+    session.refresh(scan)
+    publish(
+        redis_client,
+        "checkpoint.scanned",
+        {
+            "scan_id": str(scan.id),
+            "round_id": str(round_.id),
+            "checkpoint_id": str(scan.checkpoint_id),
+            "guard_id": str(user.id),
+            "scanned_at": _utc(scan.scanned_at).isoformat(),
+            "flags": list(scan.flags),
+        },
+    )
+    return _scan_body(scan)
+
+
+@router.post("/rounds/{round_id}/complete", response_model=RoundRead)
+def complete_round(
+    round_id: UUID,
+    session: Session = Depends(get_session),
+    redis_client: Redis = Depends(get_redis),
+    user: User = Depends(require_role("guard")),
+) -> RoundRead:
+    round_ = _round_or_404(session, round_id, user)
+    if round_.status != "in_progress":
+        raise HTTPException(status_code=409, detail="round_not_active")
+    round_.completed_at = utcnow()
+    round_.status = "completed"
+    session.add(round_)
+    session.commit()
+    session.refresh(round_)
+    publish(
+        redis_client,
+        "round.completed",
+        {
+            "round_id": str(round_.id),
+            "route_id": str(round_.route_id),
+            "guard_id": str(round_.guard_id),
+            "completed_at": _utc(round_.completed_at).isoformat(),
+        },
+    )
+    return _round_body(round_)

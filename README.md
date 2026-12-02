@@ -13,7 +13,7 @@ FastAPI (Python) · alert-worker (Java) · React PWA · PostgreSQL · Redis Stre
 
 ## Status
 
-Phase 1 (API, database, auth) — in progress. See [`STATUS.md`](STATUS.md).
+Phase 1 (API, database, auth) — **done** (suite green; live Docker Compose check deferred — see [`STATUS.md`](STATUS.md)).
 
 ## Run locally
 

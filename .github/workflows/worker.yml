@@ -40,11 +40,10 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: alert-worker/pom.xml
-      # dependency-check 13 requires an NVD API key for the NVD data; until the owner
-      # adds the free NVD_API_KEY secret, run without the NVD auto-update and scan via
-      # the anonymous Sonatype OSS Index. Upgrade path: drop -DautoUpdate=false and
-      # add -DnvdApiKeyEnvironmentVariable=NVD_API_KEY.
-      - run: mvn --batch-mode org.owasp:dependency-check-maven:13.0.0:check -DfailBuildOnCVSS=7 -DautoUpdate=false
+      # dependency-check 13 requires a free NVD API key (repo secret NVD_API_KEY).
+      # First run downloads the NVD database (several minutes); the maven cache in
+      # setup-java persists it for later runs.
+      - run: mvn --batch-mode org.owasp:dependency-check-maven:13.0.0:check -DfailBuildOnCVSS=7 -DnvdApiKeyEnvironmentVariable=NVD_API_KEY
         working-directory: alert-worker
 
   image:

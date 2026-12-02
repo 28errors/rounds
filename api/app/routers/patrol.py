@@ -1,5 +1,5 @@
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -12,7 +12,7 @@ from sqlmodel import Session, select
 from app.core.db import get_redis, get_session, utcnow
 from app.core.events import publish
 from app.core.security import get_current_user, require_role
-from app.models.patrol import Checkpoint, Route, RouteCheckpoint, Round, Scan, Site
+from app.models.patrol import Checkpoint, Round, Route, RouteCheckpoint, Scan, Site
 from app.models.user import User
 
 router = APIRouter(tags=["patrol"])
@@ -23,8 +23,8 @@ CLOCK_SKEW_SECONDS = 300
 
 def _utc(value: datetime) -> datetime:
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 class SiteRead(BaseModel):

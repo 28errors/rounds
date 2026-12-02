@@ -1,10 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from redis import Redis
 from sqlmodel import Session, select
 
 from app.core.config import get_settings
@@ -54,8 +53,8 @@ class WorkerUserRead(BaseModel):
 
 def _utc(value: datetime) -> datetime:
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
 
 
 def _body(notification: Notification) -> NotificationRead:
@@ -128,4 +127,3 @@ def mark_read(
         notification.read_at = utcnow()
         session.add(notification)
         session.commit()
-    return None

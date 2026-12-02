@@ -47,8 +47,6 @@ export default function ScanScreen() {
   useEffect(() => {
     if (!siteId) return undefined;
     let alive = true;
-    setRoutes([]);
-    setRouteId('');
     apiFetch(`/sites/${siteId}/routes`)
       .then((list) => {
         if (!alive) return;
@@ -141,6 +139,13 @@ export default function ScanScreen() {
     };
   }, [mode, submitToken]);
 
+  function onSiteChange(id) {
+    if (id === siteId) return;
+    setSiteId(id);
+    setRoutes([]);
+    setRouteId('');
+  }
+
   async function onStartRound(event) {
     event.preventDefault();
     if (!routeId) return;
@@ -205,7 +210,7 @@ export default function ScanScreen() {
           <h1>Start a round</h1>
           <div>
             <label htmlFor="site">Site</label>
-            <select id="site" value={siteId} onChange={(event) => setSiteId(event.target.value)}>
+            <select id="site" value={siteId} onChange={(event) => onSiteChange(event.target.value)}>
               {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
             </select>
           </div>

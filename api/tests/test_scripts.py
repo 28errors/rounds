@@ -3,14 +3,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
-import pytest  # noqa: E402
-from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
+import pytest
+from qr_sheets import main as qr_main
+from seed_data import DEMO_USERS
+from seed_data import main as seed_main
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.core.security import verify_password  # noqa: E402
-from app.models import Checkpoint, Route, RouteCheckpoint, Site, User  # noqa: E402
-from qr_sheets import main as qr_main  # noqa: E402
-from seed_data import DEMO_USERS  # noqa: E402
-from seed_data import main as seed_main  # noqa: E402
+from app.core.security import verify_password
+from app.models import Checkpoint, Route, RouteCheckpoint, Site, User
 
 
 def _session(db_url: str) -> Session:

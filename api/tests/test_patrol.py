@@ -1,12 +1,12 @@
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import select
 
-from app.models.patrol import Checkpoint, Route, RouteCheckpoint, Round, Site
+from app.models.patrol import Checkpoint, Round, Route, RouteCheckpoint, Site
 from app.routers.patrol import router as patrol_router
 
 
@@ -43,7 +43,7 @@ def seed_fixture(db):
 def scan_payload(checkpoint_id, scanned_at=None, client_id=None) -> dict:
     return {
         "checkpoint_id": str(checkpoint_id),
-        "scanned_at": (scanned_at or datetime.now(timezone.utc)).isoformat(),
+        "scanned_at": (scanned_at or datetime.now(UTC)).isoformat(),
         "client_id": client_id or uuid4().hex,
     }
 

@@ -7,7 +7,7 @@ honestly reported.
 |---|---|---|
 | 1 | API, database, auth | ✅ done — suite green; live compose check deferred (below) |
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
-| 3 | Java alert-worker | pending — needs JDK 21 + Maven install first |
+| 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
 | 4 | CI/CD + security scanning | pending |
 | 5 | Kubernetes (kind) | pending — needs Docker/virtualization |
 | 6 | Monitoring (Prometheus/Grafana) | pending |
@@ -39,12 +39,27 @@ honestly reported.
 - API side: 56 tests green, including the new read models (active round, rounds
   listing) and the scan-by-token endpoint sharing the scan validation path.
 
+## Phase 3 — what is verified
+
+- API: **62 tests** green, including notifications + internal-token endpoints and
+  the enriched `round.started` event; `alembic upgrade head` creates the
+  notification table (0002).
+- Worker: **18 JUnit tests** green (`mvn -q test`) with a fake clock — deadline
+  tracking, escalation levels, duplicate events, restart recovery; fat jar builds.
+- **Full-stack demo (parent-run, `scripts/demo_alerts.py`)**: uvicorn + sqlite +
+  fakeredis TCP + TWO worker replicas — a round completed with a skipped
+  checkpoint AND a round left overdue both produce level-1 (guard) immediately,
+  level-2 (supervisor) inside the window, level-3 (admin) after the next timeout —
+  with exactly ONE notification per user per level per round across both replicas.
+- Worker boots survive a shared consumer group (second replica joins with the group
+  already existing).
+
 ## How to run right now
 
 API + data:
 
 ```bash
-cp .env.example .env                      # set JWT_SECRET (32+ chars)
+cp .env.example .env                      # set JWT_SECRET + WORKER_TOKEN
 cd api
 py -3.12 -m venv .venv
 ./.venv/Scripts/python.exe -m pip install -e ".[dev]"
@@ -60,6 +75,16 @@ npm install
 npm test                                   # 37 unit/component tests
 npx playwright test                        # offline e2e (first time: npx playwright install chromium)
 npm run dev                                # PWA dev server on http://localhost:5173
+```
+
+Worker (Java 21 + Maven, dev-machine setup):
+
+```bash
+export JAVA_HOME='/home/user/opt/jdk-21'      # parent-installed user-dir zips
+export PATH="/home/user/opt/bin:$PATH"       # mvn wrapper (stock mvn is broken in git-bash here)
+cd alert-worker
+mvn -q test                                      # 18 worker tests
+cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack demo
 ```
 
 ## Known issues / honest gaps
@@ -87,3 +112,10 @@ npm run dev                                # PWA dev server on http://localhost:
 - npm audit: remaining findings are dev/build-time only (vitest/tinypool and the
   workbox-build chain); the vitest major bump is scheduled with the Phase 4 CI
   audit step.
+- Phase 3: consumer-group + dedupe semantics were verified against a fakeredis TCP
+  server; the real-Redis/compose run (and the worker image build) remains deferred
+  with virtualization.
+- Phase 3: alarm escalation (levels 2/3 for unacknowledged alarms) is unit-tested
+  and shares the round-missed ladder code, but was not exercised in the live demo.
+- The compose worker service uses `depends_on: api: service_started` (the api
+  service has no healthcheck yet); revisit when compose is first executed.

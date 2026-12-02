@@ -15,6 +15,7 @@ FastAPI (Python) · alert-worker (Java) · React PWA · PostgreSQL · Redis Stre
 
 Phase 1 (API, database, auth) — **done** (suite green; live Docker Compose check deferred — see [`STATUS.md`](STATUS.md)).
 Phase 2 (frontend PWA) — **done** (37 web tests + offline e2e green; camera path device-test pending — see [`STATUS.md`](STATUS.md)).
+Phase 3 (Java alert-worker) — **done** (18 JUnit tests + full-stack demo: skipped/overdue rounds escalate guard → supervisors → admins; two replicas, no double alerts).
 
 ## Run locally
 

@@ -166,6 +166,11 @@ def start_round(
     session.add(round_)
     session.commit()
     session.refresh(round_)
+    links = session.exec(
+        select(RouteCheckpoint)
+        .where(RouteCheckpoint.route_id == route.id)
+        .order_by(RouteCheckpoint.position)
+    ).all()
     publish(
         redis_client,
         "round.started",
@@ -177,6 +182,9 @@ def start_round(
             "interval_minutes": route.interval_minutes,
             "grace_minutes": route.grace_minutes,
             "due_at": _utc(round_.due_by).isoformat(),
+            "checkpoints": [
+                {"id": str(link.checkpoint_id), "position": link.position} for link in links
+            ],
         },
     )
     return _round_body(round_)

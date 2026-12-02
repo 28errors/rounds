@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     login_rate_limit_per_minute: int = 5
     scan_base_url: str = "https://scan.example.invalid"
+    worker_token: str = ""
     cors_origins: Annotated[list[str], NoDecode] = []
 
     @field_validator("cors_origins", mode="before")

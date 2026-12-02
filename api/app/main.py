@@ -10,9 +10,14 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import get_redis, get_session
 from app.core.logging import configure_logging
-from app.routers import auth, incidents, patrol
+from app.routers import auth, incidents, notifications, patrol
 
-DEFAULT_ROUTERS: tuple[APIRouter, ...] = (auth.router, patrol.router, incidents.router)
+DEFAULT_ROUTERS: tuple[APIRouter, ...] = (
+    auth.router,
+    patrol.router,
+    incidents.router,
+    notifications.router,
+)
 
 
 def create_app(routers: Sequence[APIRouter] = DEFAULT_ROUTERS) -> FastAPI:

@@ -10,6 +10,7 @@ from sqlmodel import Session
 from app.core.config import get_settings
 from app.core.db import get_redis, get_session
 from app.core.logging import configure_logging
+from app.core.metrics import setup_metrics
 from app.routers import auth, incidents, notifications, patrol
 
 DEFAULT_ROUTERS: tuple[APIRouter, ...] = (
@@ -33,6 +34,8 @@ def create_app(routers: Sequence[APIRouter] = DEFAULT_ROUTERS) -> FastAPI:
     )
     for router in routers:
         api.include_router(router)
+
+    setup_metrics(api)
 
     @api.get("/healthz")
     def healthz() -> dict[str, str]:

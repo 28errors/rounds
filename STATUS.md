@@ -9,8 +9,8 @@ honestly reported.
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
 | 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
 | 4 | CI/CD + security scanning | ✅ done — all four pipelines green on main (api 2m27s, web 1m44s, worker incl. OWASP/NVD 6m11s, security 12s) |
-| 5 | Kubernetes (kind) | pending — needs Docker/virtualization |
-| 6 | Monitoring (Prometheus/Grafana) | pending |
+| 5 | Kubernetes (kind) | 🧱 prep shipped — Helm chart (lint + template green, 13 resources); live install deferred (needs Docker/virtualization) |
+| 6 | Monitoring (Prometheus/Grafana) | 🧱 prep shipped — scrape config, 2 SLO alert rules, dashboard, slo.md + runbook; live eval deferred (kind) |
 | 7 | Backup, recovery, HA | pending |
 | 8 | Optional (OpenShift / AI assistant) | pending |
 
@@ -76,6 +76,26 @@ honestly reported.
   while the untouched pipelines passed around them.
 - Parent-run before ship: ruff clean, 62 + 37 + 18 tests green, actionlint clean
   on all four workflows, npm audit 0, gitleaks guard clean, local e2e green.
+
+## Phase 5/6 prep — what is verified
+
+- **Helm chart** (`deploy/helm/rounds`, 16 files): `helm lint --strict` → 0
+  failures; `helm template` renders 13 resources (api/web/worker deployments,
+  5 services, 2 PVCs, configmap, secret, ingress); `--set
+  secrets.existingSecret=...` correctly drops the generated Secret and
+  repoints the refs. api initContainer runs `alembic upgrade head`; the
+  **api Dockerfile now ships `alembic.ini` + `migrations/`** (the chart slice
+  caught that they were missing — the initContainer would have failed).
+  Redis runs `appendonly` with a PVC so queued events survive restarts.
+- **Metrics**: `/metrics` via prometheus-fastapi-instrumentator, mounted in
+  `create_app` (parent), excluded from the OpenAPI schema; api suite now
+  **64 tests green**; pip-audit: no known vulnerabilities (new deps included).
+- **Monitoring artifacts**: prometheus scrape job (rounds-api:8000, 15s) +
+  `SLO1_ApiAvailability` (5xx > 1% for 10m, critical) + `SLO2_ApiLatencyP95`
+  (P95 > 500ms for 10m, warning) + Grafana dashboard JSON — all parsed as
+  valid YAML/JSON; `docs/slo.md` and `docs/runbooks/alert-response.md` record
+  every gap (worker has no metrics; promtool/prometheus evaluation, dashboard
+  import, and all kubectl steps deferred to the kind phase).
 
 ## How to run right now
 

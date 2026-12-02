@@ -1,0 +1,22 @@
+# SLO alert rules for the Rounds API.
+#
+# YAML shape is validated only; `promtool check rules` is deferred to the kind
+# phase (promtool is not installed on this machine). Metric names come from the
+# api /metrics endpoint (prometheus-fastapi-instrumentator defaults).
+groups:
+  - name: rounds-api-slo
+    rules:
+      - alert: SLO1_ApiAvailability
+        expr: sum(rate(http_requests_total{status=~'5..'}[10m])) / sum(rate(http_requests_total[10m])) > 0.01
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'SLO-1 breach: 5xx ratio above 1% over 10m'
+      - alert: SLO2_ApiLatencyP95
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[10m])) by (le)) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'SLO-2 breach: P95 latency above 500ms over 10m'

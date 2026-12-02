@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rounds.fullname" . }}-worker
+  labels:
+    {{- include "rounds.componentLabels" (dict "root" . "component" "worker") | nindent 4 }}
+spec:
+  replicas: {{ .Values.worker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rounds.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "rounds.componentSelectorLabels" (dict "root" . "component" "worker") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      # No probes on purpose: the worker has no serving socket. It fails fast and
+      # k8s restarts the container.
+      containers:
+        - name: worker
+          image: "{{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}"
+          imagePullPolicy: {{ .Values.worker.image.pullPolicy }}
+          env:
+            - name: REDIS_URL
+              value: {{ include "rounds.redisUrl" . | quote }}
+            - name: API_BASE
+              value: "http://rounds-api:8000"
+            - name: WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rounds.secretName" . }}
+                  key: WORKER_TOKEN
+            - name: ESCALATION_TIMEOUT_SECONDS
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "rounds.configMapName" . }}
+                  key: ESCALATION_TIMEOUT_SECONDS
+          resources:
+            {{- toYaml .Values.worker.resources | nindent 12 }}

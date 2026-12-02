@@ -1,0 +1,109 @@
+# Defaults for the Rounds chart. All values are fake/dev placeholders.
+nameOverride: ""
+fullnameOverride: ""
+
+api:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/28errors/rounds-api
+    tag: main
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 750m
+      memory: 512Mi
+
+web:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/28errors/rounds-web
+    tag: main
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+worker:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/28errors/rounds-worker
+    tag: main
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+postgres:
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    username: rounds
+    password: rounds_dev
+    database: rounds
+  persistence:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+redis:
+  image:
+    repository: redis
+    tag: 7-alpine
+    pullPolicy: IfNotPresent
+  persistence:
+    size: 1Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+# Values consumed through the ConfigMap; all are strings because they reach
+# pydantic-settings as environment variables.
+config:
+  corsOrigins: "http://localhost:5173"
+  scanBaseUrl: "https://scan.example.invalid"
+  cookieSecure: "true"
+  escalationTimeoutSeconds: "60"
+
+secrets:
+  # Reference a pre-created Secret holding JWT_SECRET and WORKER_TOKEN.
+  existingSecret: ""
+  # Used only when existingSecret is empty; blank means "generate at install".
+  jwtSecret: ""
+  workerToken: ""
+
+ingress:
+  enabled: false
+  className: ""
+  host: rounds.local
+  annotations: {}
+  tls: []

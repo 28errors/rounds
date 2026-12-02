@@ -1,0 +1,18 @@
+# Prometheus scrape config for the Rounds API.
+#
+# Not yet executed: no cluster exists on this machine. In the deferred kind phase
+# Prometheus runs as a pod and this file is mounted at /etc/prometheus/prometheus.yml
+# (the alerts file lands next to it at /etc/prometheus/alerts.yml).
+global:
+  scrape_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: rounds-api
+    metrics_path: /metrics
+    scrape_interval: 15s
+    static_configs:
+      - targets:
+          - rounds-api:8000

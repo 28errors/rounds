@@ -14,7 +14,9 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY pyproject.toml ./
+COPY alembic.ini ./
 COPY app ./app
+COPY migrations ./migrations
 RUN pip install --no-cache-dir .
 
 USER rounds

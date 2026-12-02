@@ -22,6 +22,7 @@ Phase 1 (API, database, auth) — **done** (suite green; live Docker Compose che
 Phase 2 (frontend PWA) — **done** (37 web tests + offline e2e green; camera path device-test pending — see [`STATUS.md`](STATUS.md)).
 Phase 3 (Java alert-worker) — **done** (18 JUnit tests + full-stack demo: skipped/overdue rounds escalate guard → supervisors → admins; two replicas, no double alerts).
 Phase 4 (CI/CD + security scanning) — **done** (four SHA-pinned pipelines: tests, lint, e2e, pip-audit, npm audit, gitleaks, Trivy image gates, OWASP dependency-check; canary-proven — see [`STATUS.md`](STATUS.md)).
+Phase 5/6 prep (Helm chart, Prometheus/Grafana configs, SLOs + runbook) — **artifacts shipped** (helm lint/template green, `/metrics` live with 64 api tests; the live kind-cluster run is deferred until virtualization is enabled — see [`STATUS.md`](STATUS.md)).
 
 ## Run locally
 

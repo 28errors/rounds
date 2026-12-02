@@ -1,0 +1,21 @@
+Rounds {{ .Chart.Version }} (app {{ .Chart.AppVersion }}) deployed to namespace {{ .Release.Namespace }}.
+
+Components:
+  api       svc/rounds-api:8000        deployment/{{ include "rounds.fullname" . }}-api
+  web       svc/rounds-web:80          deployment/{{ include "rounds.fullname" . }}-web
+  worker    (no service)               deployment/{{ include "rounds.fullname" . }}-worker
+  postgres  svc/rounds-postgres:5432   pvc/{{ include "rounds.fullname" . }}-postgres
+  redis     svc/rounds-redis:6379      pvc/{{ include "rounds.fullname" . }}-redis
+
+Port-forward the api:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/rounds-api 8000:8000
+
+Port-forward the web:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/rounds-web 8080:80
+{{- if not .Values.secrets.existingSecret }}
+
+JWT_SECRET and WORKER_TOKEN were generated at install time and live in Secret
+{{ include "rounds.secretName" . }}. They are re-generated on every `helm upgrade`
+unless you set secrets.existingSecret (recommended) or pin secrets.jwtSecret and
+secrets.workerToken.
+{{- end }}

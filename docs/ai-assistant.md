@@ -62,6 +62,28 @@ separate arrays with no link between them, so the model made one up. It invented
 relationship, not an identifier. Every id it printed exists. That is what makes this
 failure dangerous: the output looks checkable and passes a check.
 
+## Whether the join can be fixed
+
+Yes, and the fix is in the read model rather than the model. The question was asked again
+with the join supplied two ways, at `temperature=0` and `seed=42`, against the rows in the
+live cluster. The original run is included for comparison.
+
+| Context given | Result |
+| --- | --- |
+| original run: `sites`, `rounds`, `notifications`, no `routes` | invented the link outright, round `d1e0fd05` at Northgate Plaza |
+| re-run: the same arrays plus `routes`, so the join is derivable in two hops | still wrong on one of the two rounds, `c39e6787` at Northgate Plaza, and the sentence claims the `route_id` says so |
+| re-run: one row per round carrying `site_id` and `site_name` | both rounds correct, nothing inferred |
+
+The first snapshot had no `routes` array at all, so `route_id` pointed at nothing in the
+context. That is the worst case: the relation is absent. Adding routes makes it derivable,
+but the model has to match two UUIDs across three arrays, and it got one of two wrong.
+Putting the site on the row turns the task into copying, and copying was correct.
+
+So pre-joining removes this class of error, costs one join in SQL that already exists, and
+shortens the prompt from 2,159 to 1,972 tokens, which is also where the latency lives. What
+it does not remove is the general risk: the validator in the next section is still required,
+because a model that copies a field can still pick the wrong row.
+
 ## What that forces on any real design
 
 1. Send pre-joined rows with provenance, one line per event carrying site, route, round and

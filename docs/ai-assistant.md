@@ -87,9 +87,12 @@ but the model has to match two UUIDs across three arrays, and it got one of two 
 Putting the site on the row turns the task into copying, and copying was correct.
 
 So pre-joining removes this class of error, costs one join in SQL that already exists, and
-shortens the prompt from 2,159 to 1,972 tokens, which is also where the latency lives. What
-it does not remove is the general risk: the validator in the next section is still required,
-because a model that copies a field can still pick the wrong row.
+shortens the prompt from 2,159 to 1,972 tokens, which is also where the latency lives. It is
+also less data rather than more: four arrays and 3,192 characters become two arrays and 2,908
+characters, because `sites` and `routes` disappear and each round gains `route_name`,
+`site_id` and `site_name`. What it does not remove is the general risk: the validator in the
+next section is still required, because a model that copies a field can still pick the wrong
+row.
 
 ## What that forces on any real design
 

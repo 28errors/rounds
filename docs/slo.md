@@ -63,6 +63,14 @@ it up is not counted. So this SLO tracks server-side handler latency, not
 user-perceived latency, and the two diverge under connection churn. Any capacity
 claim must come from a keep-alive client measuring end to end.
 
+**What the run that actually fired the alert looked like** (keep-alive, 100 concurrent
+persistent connections, 802 s): **66,172 requests, 100% HTTP 200**, 82 req/s, client-side
+p95 **2.37 s** against a server-side p95 of **1.0 s**. Even with connections reused the two
+numbers differ by ~2×, because at 100 in-flight requests the queue still lives partly
+outside the handler. The alert fired on the server-side number — which is the one it is
+defined on — and the delivery chain was captured: `pending` → `firing` → Alertmanager
+`active` → `WEBHOOK status=firing alerts=['SLO2_ApiLatencyP95']`.
+
 **And it cannot see connection-level failures at all.** In a second 13-minute soak
 (c=20) the client attempted 48,012 requests: **40,509 succeeded and 7,503 failed at
 the connection level** — a **15.6% client-observed failure rate** — while Prometheus

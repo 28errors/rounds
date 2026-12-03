@@ -273,7 +273,8 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   timing. The rule path was separately observed going `inactive → pending → firing` in
   Prometheus under load (activeAt 15:59:07Z), *before* Alertmanager existed.
 - ✅ **The full chain is now captured in one run** (keep-alive generator, 100 concurrent
-  persistent connections): server-side handler p95 rose to **1.0 s**, `SLO2_ApiLatencyP95`
+  persistent connections; 802 s, **66,172 requests, 100% HTTP 200**, 82 req/s, client-side
+  p95 2.37 s): server-side handler p95 rose to **1.0 s**, `SLO2_ApiLatencyP95`
   went `pending` → **`firing`** (activeAt 17:22:07Z, firing from 17:32:07Z), Alertmanager
   showed it `active` ("SLO-2 breach: P95 latency above 500ms over 10m"), and the receiver
   logged `WEBHOOK status=firing alerts=['SLO2_ApiLatencyP95']`.

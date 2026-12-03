@@ -39,14 +39,12 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
     supervisor = make_user(role="supervisor", password=PASSWORD)
     site, route, checkpoints = _seed_route(db)
 
-    # guard logs in and receives a rotating refresh cookie
     login = client.post("/auth/login", json={"email": guard.email, "password": PASSWORD})
     assert login.status_code == 200
     guard_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     refresh_cookie = login.headers["set-cookie"].split(";")[0]
     assert refresh_cookie.startswith("refresh_token=")
 
-    # start a round, scan both checkpoints, replay one scan idempotently
     started = client.post("/rounds", json={"route_id": str(route.id)}, headers=guard_headers)
     assert started.status_code == 201
     round_id = started.json()["id"]
@@ -79,7 +77,6 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
     assert completed.status_code == 200
     assert completed.json()["status"] == "completed"
 
-    # guard files an incident and raises an alarm
     incident = client.post(
         "/incidents",
         json={
@@ -99,7 +96,6 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
     assert alarm.status_code == 201
     alarm_id = alarm.json()["id"]
 
-    # supervisor takes over: sees the incident, notes it, acks the alarm
     sup_login = client.post("/auth/login", json={"email": supervisor.email, "password": PASSWORD})
     sup_headers = {"Authorization": f"Bearer {sup_login.json()['access_token']}"}
     listed = client.get("/incidents", headers=sup_headers)
@@ -115,12 +111,10 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
     assert client.post(f"/alarms/{alarm_id}/ack", headers=sup_headers).status_code == 200
     assert client.post(f"/alarms/{alarm_id}/ack", headers=sup_headers).status_code == 409
 
-    # guard still sees their own incident, now with the supervisor's note
     detail = client.get(f"/incidents/{incident_id}", headers=guard_headers)
     assert detail.status_code == 200
     assert len(detail.json()["notes"]) == 1
 
-    # refresh rotation + reuse detection through the mounted auth router
     rotated = client.post("/auth/refresh", headers={"Cookie": refresh_cookie})
     assert rotated.status_code == 200
     new_cookie = rotated.headers["set-cookie"].split(";")[0]
@@ -128,7 +122,6 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
     assert client.post("/auth/refresh", headers={"Cookie": refresh_cookie}).status_code == 401
     assert client.post("/auth/refresh", headers={"Cookie": new_cookie}).status_code == 401
 
-    # the journey left exactly the expected events, in order
     entries = fake_redis.xrange("rounds:events")
     names = [fields["event"] for _, fields in entries]
     assert names == [
@@ -141,6 +134,5 @@ def test_guard_and_supervisor_journey(make_app, make_user, db, fake_redis):
         "alarm.acknowledged",
     ]
 
-    # and an audit trail exists
     actions = {row.action for row in db.exec(select(AuditLog)).all()}
     assert "login.success" in actions

@@ -23,9 +23,10 @@ detection, login rate limiting, patrol rounds with scan validation and idempoten
 incidents, first-ack-wins alarms, the seed and QR scripts, and one cross-router journey
 (login, round, scans, complete, incident, alarm ack, token rotation).
 
-`alembic upgrade head` creates all 12 tables on a fresh SQLite file, and `alembic check`
-reports no drift between the models and the migration. `uvicorn app.main:app` serves the
-mounted routers. Every push goes through the gitleaks guard first.
+`alembic upgrade head` creates all 13 tables on a fresh SQLite file (12 from the initial
+migration plus the notification table added in 0002), and `alembic check` reports no drift
+between the models and the migration. `uvicorn app.main:app` serves the mounted routers.
+Every push goes through the gitleaks guard first.
 
 Coverage was measured on 2026-12-03 with `pytest --cov=app`: 96% of 839 statements,
 35 missed, across 64 tests. `core/db.py` is the weakest file at 55% because it is engine

@@ -45,7 +45,7 @@ public final class RedisStreamEvents implements StreamEvents {
             // Group is there; nothing to do.
         } catch (io.lettuce.core.RedisCommandExecutionException e) {
             // fakeredis reports BUSYGROUP with an ERR prefix, which keeps Lettuce from
-            // mapping it to RedisBusyException — recognize it by message instead.
+            // mapping it to RedisBusyException, so recognize it by message instead.
             if (!String.valueOf(e.getMessage()).contains("BUSYGROUP")) {
                 throw e;
             }

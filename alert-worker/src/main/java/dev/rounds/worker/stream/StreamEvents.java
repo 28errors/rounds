@@ -11,7 +11,7 @@ public interface StreamEvents {
     record Entry(String id, Map<String, String> fields) {
     }
 
-    /** XREADGROUP on '>' — up to 10 entries, blocking briefly. */
+    /** XREADGROUP on '>', up to 10 entries, blocking briefly. */
     List<Entry> readNext(String consumerName);
 
     void ack(String id);
@@ -22,6 +22,6 @@ public interface StreamEvents {
     /** XADD of a round.missed entry; returns the new entry id. */
     String addMissedEvent(String payloadJson);
 
-    /** SET key 1 NX EX ttl — true when this caller won the key. */
+    /** SET key 1 NX EX ttl; true when this caller won the key. */
     boolean tryAcquire(String key);
 }

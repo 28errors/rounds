@@ -1,4 +1,4 @@
-# Runbook — SLO alert response
+# Runbook: SLO alert response
 
 Audience: whoever is on call when Prometheus fires `SLO1_ApiAvailability` or
 `SLO2_ApiLatencyP95`.
@@ -36,7 +36,7 @@ minutes. Guards see failed scans/acks; supervisors see failed fetches.
    `kubectl -n rounds logs deploy/rounds-api --tail=200`.
 4. Dependencies: `kubectl -n rounds get pods` and check Postgres/Redis pods;
    `kubectl -n rounds port-forward svc/rounds-api 8000:8000` then
-   `GET /readyz` (200 = db+redis ok, 503 = one is erroring — body names which).
+   `GET /readyz` (200 = db+redis ok, 503 means one of them is failing and the body says which).
 5. Recent change? Auth failures returning 500 usually mean a config/secret
    regression; DB connection exhaustion shows as 500 on write routes.
 
@@ -61,7 +61,7 @@ mobile may time out and fall back to the outbox.
 1. Confirm and see the shape:
    `histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[10m])) by (le))`
    then the same query with `by (handler, le)` to find the slow route.
-2. Compare with request rate — a burst of traffic can push P95 up without any
+2. Compare with request rate. A burst of traffic can push P95 up without any
    single slow query.
 3. Postgres: slow queries / lock waits on the incidents and rounds tables;
    check `kubectl -n rounds logs statefulset/rounds-postgres --tail=100`.
@@ -77,11 +77,11 @@ Prometheus resolves the alert.
 
 ## What is NOT covered yet
 
-- **No worker metrics.** The alert-worker exposes nothing to scrape — no
+- **No worker metrics.** The alert-worker exposes nothing to scrape: no
   consumer lag, retry, escalation, or dead-letter counters. A worker outage does
   not fire any SLO alert; it surfaces as missed notifications. If you are
   responding to "alarms didn't go out", check `kubectl -n rounds logs
-  deploy/rounds-worker` manually — there is no dashboard panel for it.
+  deploy/rounds-worker` manually, because there is no dashboard panel for it.
 - **No Alertmanager.** These rules have no receiver; firing alerts are visible
   in the Prometheus UI / Grafana only. Nobody is paged.
 - **No live verification.** Dashboard import, scrape success, rule evaluation,

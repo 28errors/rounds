@@ -237,6 +237,8 @@ def acknowledge_alarm(
     if alarm is None:
         raise HTTPException(status_code=404, detail="alarm_not_found")
     acknowledged_at = utcnow()
+    # First ack wins: the WHERE clause is the lock, so a second supervisor updates no rows
+    # and lands in the audit trail instead of overwriting the first acknowledgement.
     result = session.exec(
         sa.update(Alarm)
         .where(Alarm.id == alarm_id, Alarm.acknowledged_by.is_(None))

@@ -3,7 +3,7 @@ import { apiFetch } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 
 const POLL_MS = 15000;
-const STALE = 'Could not reach the server — showing stale data';
+const STALE = 'Could not reach the server. Showing stale data';
 
 function clock(value) {
   if (!value) return '';
@@ -86,7 +86,7 @@ export default function SupervisorDashboardScreen() {
         setAckError('Already acknowledged by someone else');
         await loadLive();
       } else {
-        setAckError('Could not acknowledge — try again');
+        setAckError('Could not acknowledge. Try again');
       }
     } finally {
       setAcking('');

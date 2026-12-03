@@ -1,4 +1,4 @@
-# ADR-0001: Token design — short JWT access + rotating opaque refresh
+# ADR-0001: Token design, short JWT access with rotating opaque refresh
 
 ## Context
 
@@ -15,7 +15,7 @@ of a phone should end the session) and must not be readable by client JavaScript
   scoped to `/auth`. Rotated on every use: the old row is marked `consumed_at`, a new
   row continues the same `session_id` chain.
 - Reuse detection: presenting a consumed or revoked token revokes **every** row in that
-  session chain — a stolen-cookie replay kills the attacker and the victim's session
+  session chain, so a stolen-cookie replay kills the attacker and the victim's session
   alike, which is the safe failure mode.
 
 ## Trade-offs

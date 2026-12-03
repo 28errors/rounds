@@ -7,10 +7,10 @@ from pathlib import Path
 os.environ.setdefault("JWT_SECRET", "scripts-local")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 
-from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.core.security import hash_password  # noqa: E402
-from app.models import Checkpoint, Route, RouteCheckpoint, Site, User  # noqa: E402
+from app.core.security import hash_password
+from app.models import Checkpoint, Route, RouteCheckpoint, Site, User
 
 DEMO_USERS = (
     ("Guard Demo", "guard@demo.invalid", "guard", "Guard!Demo1"),

@@ -11,10 +11,10 @@ from pathlib import Path
 os.environ.setdefault("JWT_SECRET", "scripts-local")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "api"))
 
-import qrcode  # noqa: E402
-from sqlmodel import Session, SQLModel, create_engine, select  # noqa: E402
+import qrcode
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from app.models import Checkpoint, Site  # noqa: E402
+from app.models import Checkpoint, Site
 
 _CSS = """
 body { font-family: system-ui, sans-serif; margin: 2rem; color: #111; }

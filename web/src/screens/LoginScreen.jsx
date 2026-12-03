@@ -4,8 +4,8 @@ import { useAuth } from '../auth/AuthContext.jsx';
 
 function messageFor(error) {
   if (error && error.status === 401) return 'Invalid email or password';
-  if (error && error.status === 429) return 'Too many attempts — wait a minute and try again';
-  return 'Login failed — try again';
+  if (error && error.status === 429) return 'Too many attempts. Wait a minute and try again';
+  return 'Login failed. Try again';
 }
 
 export default function LoginScreen() {

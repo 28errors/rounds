@@ -66,7 +66,7 @@ describe('LoginScreen', () => {
     submit('dana@example.test', 'wrong');
 
     expect(
-      await screen.findByText('Too many attempts — wait a minute and try again')
+      await screen.findByText('Too many attempts. Wait a minute and try again')
     ).toBeInTheDocument();
   });
 
@@ -78,7 +78,7 @@ describe('LoginScreen', () => {
     renderScreen();
     submit('dana@example.test', 'hunter-two');
 
-    expect(await screen.findByText('Login failed — try again')).toBeInTheDocument();
+    expect(await screen.findByText('Login failed. Try again')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 

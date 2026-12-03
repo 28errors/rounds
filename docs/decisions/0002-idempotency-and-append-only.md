@@ -11,13 +11,13 @@ history is never edited.
 
 - Every client write carries a client-generated UUID `client_id`. `scan.client_id` and
   `incident.client_id` are UNIQUE; replaying an idempotent request returns the
-  **original** response body with an `Idempotent-Replay: true` header — no new row,
+  **original** response body with an `Idempotent-Replay: true` header: no new row,
   no event, no error.
 - Incidents and incident notes are append-only: no update/delete endpoints exist;
   `incident_note` has no `updated_at` by design.
 - Alarm acknowledgement is first-write-wins: a conditional
   `UPDATE ... WHERE acknowledged_by IS NULL`. The loser gets 409 and an
-  `alarm.ack_lost` audit row — never a second acknowledgement or a second event.
+  `alarm.ack_lost` audit row, never a second acknowledgement or event.
 - Duplicate scans (same round + checkpoint within a 60-second window) are ignored,
   not stored: the point of a scan is presence, not count.
 

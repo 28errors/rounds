@@ -182,7 +182,7 @@ describe('SupervisorDashboardScreen', () => {
     await settle();
 
     expect(
-      screen.getByText('Could not reach the server — showing stale data')
+      screen.getByText('Could not reach the server. Showing stale data')
     ).toBeInTheDocument();
   });
 

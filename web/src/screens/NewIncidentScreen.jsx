@@ -68,7 +68,7 @@ export default function NewIncidentScreen() {
       {queued ? (
         <div className="card">
           <h1>Report queued</h1>
-          <p>Report queued — it will sync automatically</p>
+          <p>Report queued. It will sync automatically</p>
           <button type="button" className="secondary" onClick={() => setQueued(false)}>Report another</button>
         </div>
       ) : (

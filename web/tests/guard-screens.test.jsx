@@ -94,7 +94,7 @@ describe('NewIncidentScreen', () => {
     expect(typeof body.occurred_at).toBe('string');
     expect(body.body).toBe('Gate left unlocked');
     expect(body).not.toHaveProperty('client_id');
-    expect(await screen.findByText(/Report queued — it will sync automatically/)).toBeInTheDocument();
+    expect(await screen.findByText(/Report queued. It will sync automatically/)).toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 # End-to-end test (Playwright)
 
-One spec proving the offline-first story against the real stack — no Docker needed:
+One spec proving the offline-first story against the real stack, with no Docker needed:
 the API runs on sqlite (fresh-seeded per run) with a fakeredis TCP server, and the web
 app runs via vite dev.
 
@@ -22,7 +22,7 @@ First time on a machine: `npx playwright install chromium`.
 3. Reconnecting flushes the outbox: the badge shows synced and the scan exists
    server-side with exactly one `client_id` (idempotency held).
 4. The scan is visible in the round progress screen.
-5. Reloading the page — and opening a brand-new page — keeps the guard logged in
+5. Reloading the page, and opening a brand-new page, keeps the guard logged in
    (silent refresh via the httpOnly cookie).
 
 ## Notes

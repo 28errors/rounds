@@ -125,17 +125,17 @@ def main() -> int:
     for name in ("demo-worker-1", "demo-worker-2"):
         log_path = scratch / f"rounds-demo-{name}.log"
         log_paths.append(log_path)
-        log = open(log_path, "w")
-        workers.append(
-            subprocess.Popen(
-                [str(JAVA), "-jar", "target/alert-worker.jar"],
-                cwd=WORKER_DIR,
-                env={**worker_env, "CONSUMER_NAME": name},
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                text=True,
+        with open(log_path, "w") as log:
+            workers.append(
+                subprocess.Popen(
+                    [str(JAVA), "-jar", "target/alert-worker.jar"],
+                    cwd=WORKER_DIR,
+                    env={**worker_env, "CONSUMER_NAME": name},
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
             )
-        )
     time.sleep(2)
     for worker, log_path in zip(workers, log_paths):
         if worker.poll() is not None:

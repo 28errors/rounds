@@ -27,7 +27,7 @@ PostgreSQL (2 sites, 2 rounds, 6 `round_missed` notifications — all invented d
 | Call 1 wall clock | **83.2 s** for 1,055 prompt tokens + 200 output tokens |
 | Call 2 (short prompt) wall clock | **0.9 s** |
 | Resident memory | 2.0 GB |
-| Hardware | Ryzen 7 5800H, integrated GPU, CPU-only inference path |
+| Hardware | Ryzen 7 5800H + NVIDIA GeForce RTX 3050 Ti Laptop (4 GB VRAM); Ollama reported `100% GPU` for the run |
 | Account / cost | none — fully local and free |
 
 **Latency is dominated by prompt ingestion, not generation.** Generation produced 200

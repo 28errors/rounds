@@ -188,7 +188,8 @@ specific change (unprivileged nginx on 8080, fsGroup/bitnami images, `Route` ins
 `Ingress`, GHCR pull secret) and states plainly that nothing in it was run on a cluster.
 
 **`docs/ai-assistant.md` — measured evaluation, assistant not shipped.** Ran
-`granite3.1-dense:2b` locally (Ollama, 1.6 GB download, 2.0 GB resident, CPU/iGPU, no
+`granite3.1-dense:2b` locally (Ollama, 1.6 GB download, 2.0 GB resident, `100% GPU` on a
+4 GB RTX 3050 Ti laptop, no
 account) against a read-only snapshot of this cluster's data:
 
 - **86.1 tok/s** generation, but **83.2 s** wall clock for a 1,055-token prompt — cost is

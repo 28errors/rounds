@@ -25,6 +25,9 @@ honestly reported.
   reports no drift between models and the migration.
 - `uvicorn app.main:app` serves the mounted auth/patrol/incidents routers.
 - gitleaks guard runs before every push (scans exactly what git commits).
+- Coverage (measured 2026-12-03): `pytest --cov=app` → **96%** of 839 statements
+  (35 missed) across the 64 tests. Weakest file is `core/db.py` at 55% (engine/session
+  plumbing); every router is ≥93%.
 
 ## Phase 2 — what is verified
 

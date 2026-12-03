@@ -229,9 +229,17 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   a synthetic `DrillSynthetic` alert pushed through Alertmanager arrived at a webhook sink
   pod (`WEBHOOK status=firing alerts=['DrillSynthetic']`) and its resolution was delivered
   too (`status=resolved`), which proves routing + `send_resolved` independent of rule
-  timing. The rule path itself was separately observed going `inactive → pending →
-  firing` in Prometheus under load; replaying the real alert through to that receiver is
-  recorded in the orchestration run log.
+  timing. The rule path was separately observed going `inactive → pending → firing` in
+  Prometheus under load (activeAt 15:59:07Z), *before* Alertmanager existed.
+- **The combination (real SLO rule → Alertmanager → receiver) was NOT captured in a single
+  run**, and the reason is worth knowing: in the follow-up run, sustained 60-concurrency
+  load produced ~700–900 ms *client-side* latency per request while the server-side
+  histogram p95 stayed at **0.48 s** — under the 500 ms threshold, so the rule correctly
+  stayed `inactive`. The generator opens a new TCP connection per request, so time spent
+  queued at the accept backlog never reaches `prometheus_fastapi_instrumentator`, which
+  measures handler time only. The SLO therefore describes handler latency, not
+  user-perceived latency, and the two diverge under connection churn. Recorded in
+  `docs/slo.md`; verifying the combined path needs a keep-alive load generator.
 - The receiver URL (`http://alert-sink:8080/alerts`) points at a **dev sink pod** that
   logs webhook payloads — it is the delivery proof, not a paging system. Production swaps
   `receivers[0].webhook_configs[0].url` for Slack/PagerDuty/Teams; nothing else changes.

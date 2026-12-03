@@ -46,13 +46,22 @@ worker, or the database.
 Measured, in sequence: at rest P95 was **0.095s** (well inside the SLO); under
 20-concurrency load on `/readyz` — which pings Postgres *and* Redis per request —
 it rose to **0.93s** and the rule moved `inactive → pending`; after the 10-minute
-`for:` window it went **`state=firing`** (active from 15:59:07Z) and the alert
-reached the Alertmanager receiver; when the load stopped and the window cleared it
-returned to `inactive`. The rule tracks the real signal in both directions.
+`for:` window it went **`state=firing`** (active from 15:59:07Z); when the load
+stopped and the window cleared it returned to `inactive`. The rule tracks the real
+signal in both directions.
 
 SLO-1 stayed `inactive` throughout because ~50 minutes of drills and load tests
 produced **zero 5xx**; its query was still verified to return live series
 (`http_requests_total` with `handler`/`method`/`status` labels).
+
+**What this SLO actually measures (important).** Under a heavier follow-up run
+(60 concurrent, one new TCP connection per request) clients observed **700–900 ms**
+per call while this histogram's p95 stayed at **0.48 s** — i.e. under the 500 ms
+threshold, so the alert correctly stayed `inactive`. The instrumentator times the
+*handler*; time a request spends queued in the accept backlog before a worker picks
+it up is not counted. So this SLO tracks server-side handler latency, not
+user-perceived latency, and the two diverge under connection churn. Any capacity
+claim must come from a keep-alive client measuring end to end.
 
 ## Known gaps (recorded honestly)
 

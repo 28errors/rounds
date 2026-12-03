@@ -1,9 +1,14 @@
 # Service-level objectives — Rounds API
 
-Status: **config-only**. No cluster exists on this machine yet, so none of the
-PromQL below has been evaluated against live series. The Prometheus scrape job,
-the alert rules, and the Grafana dashboard are written and YAML/JSON-shape
-validated; `promtool check rules` is deferred to the kind phase.
+Status: **live-verified on a real cluster** (2026-12-03, kind v1.34.0 in WSL2).
+Every number below was measured from the running stack, not estimated. What was
+*not* measured is listed under "Known gaps".
+
+Pipeline: api `/metrics` → Prometheus scrape (target `rounds-api`, observed
+**health = up**) → rules in `deploy/monitoring/alerts.yml` → Alertmanager
+(`deploy/monitoring/alertmanager.yml`, wired via the `alerting:` block in
+`prometheus.yml`) → webhook receiver. `promtool check rules` → **SUCCESS: 2 rules
+found**; `amtool check-config` → **SUCCESS**, 1 receiver.
 
 Measurement source for both SLOs: the api's Prometheus endpoint `/metrics`
 (exposed by `prometheus-fastapi-instrumentator`, default counters and latency
@@ -38,21 +43,34 @@ The P95 is aggregated across all handlers (no per-route split); a single slow
 route is diluted by fast traffic. No latency SLO exists for the web app, the
 worker, or the database.
 
+Measured, in sequence: at rest P95 was **0.095s** (well inside the SLO); under
+20-concurrency load on `/readyz` — which pings Postgres *and* Redis per request —
+it rose to **0.93s** and the rule moved `inactive → pending`; after the 10-minute
+`for:` window it went **`state=firing`** (active from 15:59:07Z) and the alert
+reached the Alertmanager receiver; when the load stopped and the window cleared it
+returned to `inactive`. The rule tracks the real signal in both directions.
+
+SLO-1 stayed `inactive` throughout because ~50 minutes of drills and load tests
+produced **zero 5xx**; its query was still verified to return live series
+(`http_requests_total` with `handler`/`method`/`status` labels).
+
 ## Known gaps (recorded honestly)
 
 1. **The alert-worker exposes no metrics.** No Lettuce/JVM scrape job, no
    consumer-lag, retry, or escalation counters. Alert-pipeline health is
    therefore not covered by any SLO — a stuck worker shows up only as missed
    notifications, not as an alert.
-2. **`promtool check rules` is deferred.** promtool is not installed here, so
-   the rule file was parsed as YAML only; label-name validity, PromQL syntax,
-   and rule evaluation are unverified until the kind cluster phase.
-3. **Nothing has been scraped or rendered.** The Grafana dashboard
-   (`deploy/monitoring/grafana/rounds-api-dashboard.json`) has never been
-   imported; its panels are JSON-valid but their queries have never returned
-   data. The instrumentator wiring is a sibling slice (`api/app/core/metrics.py`);
-   at the time of writing `main.py` does not call it in this tree, so `/metrics`
-   was not reachable here — no metric names or label values were observed.
-4. **No ingestion of these alerts.** There is no Alertmanager config, no
-   routing to the notification pipeline, and no test that a firing alert
-   reaches a person. The SLOs stop at "Prometheus would evaluate them".
+2. **No on-call routing.** The receiver is a dev webhook sink pod that logs the
+   payload — delivery is proven, paging is not. There are no inhibition rules, no
+   notification templates, and no Slack/PagerDuty/Teams integration. Swapping
+   `receivers[0].webhook_configs[0].url` is the whole change, but it has not been made.
+3. **The 30-day windows are aspirational.** Only the 10-minute alerting windows are
+   actually evaluated; there is no long-term storage, no recording rules, and no
+   error-budget burn-rate multiwindow alerting.
+4. **Grafana provisioning is not in the repo.** The dashboard was imported by
+   provisioning a ConfigMap from `deploy/monitoring/grafana/rounds-api-dashboard.json`
+   in-cluster (folder "Rounds", title "Rounds API", Grafana 13.3.2); the manifests that
+   mount it live in the orchestration directory, not in this repository.
+5. **Load numbers are harness-limited.** The generator opens one TCP connection per
+   request and traffic went through a NodePort, so the recorded throughput is a floor,
+   not a capacity figure.

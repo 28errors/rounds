@@ -1,0 +1,21 @@
+# Alertmanager routing for the Rounds SLOs.
+#
+# The receiver here is the DEV sink used to prove delivery end to end: a tiny pod
+# that logs every webhook POST. Swap `url` for a real endpoint (Slack / PagerDuty /
+# Teams) before this is anything other than a dev cluster - nothing else changes.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: rounds-dev-webhook
+  group_by: ["alertname"]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 4h
+
+receivers:
+  - name: rounds-dev-webhook
+    webhook_configs:
+      # Payload is Alertmanager's standard JSON (status, alerts[], commonLabels...).
+      - url: http://alert-sink:8080/alerts
+        send_resolved: true

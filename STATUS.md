@@ -221,9 +221,21 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
 - **GHCR pull path not exercised**: CI pushes images to GHCR, but the local `gh` token has
   no `read:packages` scope, so the cluster run used locally built images tagged with the
   chart's refs (`kind load`). Pulling the CI artifacts in-cluster is unverified.
-- **No Alertmanager**: the SLO rules evaluate and fire in Prometheus (proven under load),
-  but nothing routes or delivers those alerts — there is no Alertmanager, receiver, or
-  notification channel. That is Phase 8+/out of current scope and is not claimed.
+- ✅ **Alertmanager wired (2026-12-03).** Previously the SLO rules fired into nothing.
+  Added `deploy/monitoring/alertmanager.yml` (route + webhook receiver, `send_resolved`),
+  an `alerting:` block in `prometheus.yml` pointing at `alertmanager:9093`, and deployed
+  Alertmanager in-cluster. `amtool check-config` → SUCCESS (1 receiver); Prometheus
+  `/api/v1/alertmanagers` lists it as **active**. Delivery is proven, not just configured:
+  a synthetic `DrillSynthetic` alert pushed through Alertmanager arrived at a webhook sink
+  pod (`WEBHOOK status=firing alerts=['DrillSynthetic']`) and its resolution was delivered
+  too (`status=resolved`), which proves routing + `send_resolved` independent of rule
+  timing. The rule path itself was separately observed going `inactive → pending →
+  firing` in Prometheus under load; replaying the real alert through to that receiver is
+  recorded in the orchestration run log.
+- The receiver URL (`http://alert-sink:8080/alerts`) points at a **dev sink pod** that
+  logs webhook payloads — it is the delivery proof, not a paging system. Production swaps
+  `receivers[0].webhook_configs[0].url` for Slack/PagerDuty/Teams; nothing else changes.
+  There is still no on-call routing, no inhibition rules, and no notification templates.
 - **Restore drill used `--data-only`**: restoring into an existing (truncated) schema
   returns every row but emits an `alembic_version` duplicate-key warning. A full
   `pg_restore --clean --create` against a wiped database is the production shape and was

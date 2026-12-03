@@ -355,7 +355,7 @@ def _record_scan(
     try:
         session.commit()
     except IntegrityError:
-        # Two concurrent requests with the same client_id: the loser replays.
+        # same client_id twice: the loser replays the first response
         session.rollback()
         winner = session.exec(select(Scan).where(Scan.client_id == client_id)).first()
         if winner is None:

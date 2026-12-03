@@ -109,7 +109,7 @@ def create_incident(
     try:
         session.commit()
     except IntegrityError:
-        # Two concurrent requests with the same client_id: the loser replays.
+        # same client_id twice: the loser replays the first response
         session.rollback()
         winner = session.exec(
             select(Incident).where(Incident.client_id == payload.client_id)
@@ -237,8 +237,7 @@ def acknowledge_alarm(
     if alarm is None:
         raise HTTPException(status_code=404, detail="alarm_not_found")
     acknowledged_at = utcnow()
-    # First ack wins: the WHERE clause is the lock, so a second supervisor updates no rows
-    # and lands in the audit trail instead of overwriting the first acknowledgement.
+    # the WHERE clause is the lock: a second ack updates nothing
     result = session.exec(
         sa.update(Alarm)
         .where(Alarm.id == alarm_id, Alarm.acknowledged_by.is_(None))

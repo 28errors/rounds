@@ -1,10 +1,3 @@
-"""Cross-router integration journey (parent-owned).
-
-Login -> round -> scans (with idempotent replay) -> complete -> incident -> alarm
-raise/ack. All three routers mounted on ONE app via the conftest factory. The refresh
-cookie is driven by hand because a Secure cookie over the plain-http test client is
-unreliable in a cookie jar.
-"""
 from uuid import uuid4
 
 from fastapi.testclient import TestClient

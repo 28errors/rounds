@@ -10,7 +10,6 @@ import dev.rounds.worker.track.RoundTracker;
 import java.time.Clock;
 import java.util.function.Consumer;
 
-/** Reads entries, dedupes by entry id, dispatches to the tracker or the escalation engine. */
 public final class StreamConsumer {
 
     private final StreamEvents events;
@@ -39,7 +38,6 @@ public final class StreamConsumer {
         }
     }
 
-    /** Replays what a previous instance left in the group's pending list. */
     public void recoverPending() {
         for (StreamEvents.Entry entry : events.claimPending(consumerName)) {
             handle(entry);
@@ -76,7 +74,7 @@ public final class StreamConsumer {
             }
             events.ack(entry.id());
         } catch (Exception e) {
-            // Leave it pending: another claim (this or the other replica) retries it.
+            // left pending so another claim retries it
             System.err.println("[worker] failed to handle " + entry.id() + ": " + e);
         }
     }

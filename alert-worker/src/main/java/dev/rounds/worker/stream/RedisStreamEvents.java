@@ -19,7 +19,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Lettuce implementation of {@link StreamEvents}: one connection, synchronous commands. */
 public final class RedisStreamEvents implements StreamEvents {
 
     private static final int BATCH = 10;
@@ -42,10 +41,9 @@ public final class RedisStreamEvents implements StreamEvents {
             commands.xgroupCreate(StreamOffset.from(stream, "0"), group,
                     XGroupCreateArgs.Builder.mkstream(true));
         } catch (RedisBusyException alreadyExists) {
-            // Group is there; nothing to do.
+            // already exists
         } catch (io.lettuce.core.RedisCommandExecutionException e) {
-            // fakeredis reports BUSYGROUP with an ERR prefix, which keeps Lettuce from
-            // mapping it to RedisBusyException, so recognize it by message instead.
+            // fakeredis prefixes BUSYGROUP with ERR, so match the message
             if (!String.valueOf(e.getMessage()).contains("BUSYGROUP")) {
                 throw e;
             }

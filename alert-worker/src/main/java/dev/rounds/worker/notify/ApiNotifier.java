@@ -2,7 +2,6 @@ package dev.rounds.worker.notify;
 
 import dev.rounds.worker.http.ApiClient;
 
-/** Writes the notification through the API for the in-app feed, then the console email stub. */
 public final class ApiNotifier implements Notifier {
 
     private final ApiClient api;

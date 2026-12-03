@@ -22,9 +22,7 @@ export class ApiError extends Error {
 let renewInFlight = null;
 
 async function renew() {
-  // Single-flight: concurrent 401s (StrictMode double-mount in dev, parallel dashboard
-  // polls) must share ONE refresh call, because parallel rotations would present a consumed
-  // token and trip reuse detection, revoking the whole session chain.
+  // concurrent 401s share one refresh, otherwise reuse detection kills the session
   if (!renewInFlight) {
     renewInFlight = (async () => {
       try {

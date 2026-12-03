@@ -1,18 +1,3 @@
-"""Phase 3 acceptance demo: the full stack, no Docker.
-
-Boots the API (uvicorn + sqlite, freshly seeded), a fakeredis TCP server, and TWO
-alert-worker replicas. Then proves:
-
-  A. a round completed with a skipped checkpoint produces a level-1 notification to
-     the guard immediately and a level-2 supervisor notification within the
-     escalation window;
-  B. a round that never completes (zero interval/grace) is detected as overdue and
-     escalates the same way;
-  C. with two worker replicas running the whole time, every notification is sent
-     exactly ONCE (escalation + per-level Redis dedupe gates).
-
-Run:  cd api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py
-"""
 import os
 import secrets
 import sqlite3
@@ -179,7 +164,7 @@ def main() -> int:
         f"{API_BASE}/rounds", json={"route_id": sprint}, headers=headers, timeout=10
     ).json()["id"]
 
-    # sa.Uuid stores 32-char hex on sqlite; API responses carry dashed UUIDs.
+    # sqlite stores uuids as hex, the api returns them dashed
     round_a_hex, round_b_hex = round_a.replace("-", ""), round_b.replace("-", "")
 
     deadline = time.time() + (2 * ESCALATION_S) + 20

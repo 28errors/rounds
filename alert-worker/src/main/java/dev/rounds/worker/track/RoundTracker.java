@@ -13,15 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * In-memory state per in-flight round: deadline (due_at + grace), expected checkpoints and scans.
- * Time is passed in explicitly so the tests own the clock.
- *
- * <p>This state is per replica. With a shared consumer group, one round's events can be
- * delivered to different replicas, and the replica that sees the completion has no state
- * for that round, so it escalates nothing. A single worker replica avoids this; running
- * more would need this state in Redis or the stream partitioned by round id.
- */
+/** Per replica, so a round split across replicas is never escalated. */
 public final class RoundTracker {
 
     public record MissedResult(String roundId, String guardId, String cause, List<String> missing) {

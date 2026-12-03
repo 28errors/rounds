@@ -11,7 +11,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/** Thin java.net.http wrapper for the two internal API calls the worker makes. */
 public final class ApiClient {
 
     public static final class ApiException extends RuntimeException {
@@ -32,8 +31,7 @@ public final class ApiClient {
     private final String token;
 
     public ApiClient(String baseUrl, String token, ObjectMapper mapper) {
-        // HTTP_1_1 pinned: the default HTTP/2 client attempts an h2c upgrade over
-        // plaintext, which uvicorn (h11) rejects with "400 Invalid HTTP request".
+        // http/2 tries an h2c upgrade that uvicorn rejects with 400
         this.http = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(TIMEOUT)

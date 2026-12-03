@@ -12,10 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Three levels: guard (immediately), supervisors, admins. Each level is gated through
- * {@link DedupeGate} so a level is notified at most once, even across two replicas or restarts.
- */
 public final class EscalationEngine {
 
     public interface DedupeGate {

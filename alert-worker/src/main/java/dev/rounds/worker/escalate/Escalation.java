@@ -3,7 +3,6 @@ package dev.rounds.worker.escalate;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One open escalation, advanced by {@link EscalationEngine#tick(Instant)}. */
 public final class Escalation {
 
     public enum Kind {

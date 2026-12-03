@@ -11,7 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Recipients for escalation levels, resolved by role. */
 public interface UserDirectory {
 
     record User(String id, String name, String role) {
@@ -20,7 +19,6 @@ public interface UserDirectory {
     List<User> byRole(String role);
 }
 
-/** Reads /internal/users with a 60s per-role cache; a failed lookup degrades to no recipients. */
 final class ApiUserDirectory implements UserDirectory {
 
     private static final Duration TTL = Duration.ofSeconds(60);

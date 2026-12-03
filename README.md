@@ -5,8 +5,6 @@
 [![worker](https://github.com/28errors/rounds/actions/workflows/worker.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/worker.yml)
 [![security](https://github.com/28errors/rounds/actions/workflows/security.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/security.yml)
 
-> Working name. The trademark and domain check is still open.
-
 A patrol app for security teams. Guards scan checkpoints on their phone, including with no
 signal, and file incident reports that sync later. Supervisors hear about it when a round is
 missed. All sites, guards and incidents in here are invented; no real company or person

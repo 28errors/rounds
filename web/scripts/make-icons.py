@@ -1,4 +1,3 @@
-"""Generate solid #0f172a PWA icons using only the standard library."""
 
 import struct
 import zlib

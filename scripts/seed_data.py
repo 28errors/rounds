@@ -1,4 +1,3 @@
-"""Seed a demo database with fake users, sites, checkpoints and routes."""
 
 import os
 import sys
@@ -18,7 +17,7 @@ DEMO_USERS = (
     ("Admin Demo", "admin@demo.invalid", "admin", "Admin!Demo1"),
 )
 
-# site name -> (route name, interval_minutes, grace_minutes, checkpoint numbers in position order)
+# site -> (route, interval, grace, checkpoint numbers)
 SITES = (
     ("Northgate Plaza", ("Night Patrol", 60, 15, (1, 2, 3, 4))),
     ("Harborview Offices", ("Day Check", 120, 30, (2, 1, 4, 3))),

@@ -1,4 +1,3 @@
-"""Render a printable HTML sheet of checkpoint QR codes."""
 
 import base64
 import html
@@ -29,7 +28,6 @@ code { font-size: 0.8rem; word-break: break-all; }
 
 
 def _png_bytes(matrix: list[list[bool]], scale: int = 5) -> bytes:
-    """Encode a QR module matrix as a 1-bit grayscale PNG."""
     modules = len(matrix)
     dimension = modules * scale
     raw = bytearray()

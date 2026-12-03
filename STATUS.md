@@ -9,9 +9,9 @@ honestly reported.
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
 | 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
 | 4 | CI/CD + security scanning | ✅ done — all four pipelines green on main (api 2m27s, web 1m44s, worker incl. OWASP/NVD 6m11s, security 12s) |
-| 5 | Kubernetes (kind) | 🧱 prep shipped — Helm chart (lint + template green, 13 resources); live install deferred (needs Docker/virtualization) |
-| 6 | Monitoring (Prometheus/Grafana) | 🧱 prep shipped — scrape config, 2 SLO alert rules, dashboard, slo.md + runbook; live eval deferred (kind) |
-| 7 | Backup, recovery, HA | pending |
+| 5 | Kubernetes (kind) | ✅ done — kind v1.34.0 live install; chart 13 resources; alembic initContainer ran against real Postgres; **22/22 live API checks** in-cluster |
+| 6 | Monitoring (Prometheus/Grafana) | ✅ done — promtool 0 errors; scrape target `up`; both SLO rules evaluating; **SLO-2 fired** under sustained load; Grafana 13.3.2 with the dashboard auto-imported |
+| 7 | Backup, recovery, HA | ✅ done — pg_dump/pg_restore drill (2.0 s / 0.7 s, row counts verified), pod-kill recovery 55 s, load test with real numbers |
 | 8 | Optional (OpenShift / AI assistant) | pending |
 
 ## Phase 1 — what is verified
@@ -97,6 +97,70 @@ honestly reported.
   every gap (worker has no metrics; promtool/prometheus evaluation, dashboard
   import, and all kubectl steps deferred to the kind phase).
 
+## Phase 5/6/7 — live verification on a real cluster (2026-12-03)
+
+Run on WSL2 Ubuntu 26.04 with Docker 29.1.3 (cgroup=systemd, overlay2) inside the
+distro — no Docker Desktop — and a real `kind` cluster (**v0.30.0, Kubernetes
+v1.34.0**, single control-plane). Every number below is measured on this machine.
+
+**Install.** `helm lint --strict` → 0 failed; `helm template` → 13 resources;
+`helm install` succeeded and the api **initContainer ran `alembic upgrade head`
+against real PostgreSQL** (`alembic.runtime.migration Context impl PostgresqlImpl`),
+then uvicorn served while `/healthz` and `/readyz` both returned 200 to the kubelet
+probes. All five app pods reached `Running 1/1`.
+
+**Live API journey (parent-run, 22/22 checks).** Against the api through a NodePort
+(node → kube-proxy → pod), backed by real Postgres and Redis:
+- auth boundary: anonymous `GET /sites` → 401; guard cannot use the internal worker API
+- login → sites → routes → **start round → 3 scans → complete with one checkpoint
+  deliberately skipped** → `status=completed`, no active round left
+- **idempotency**: the same `client_id` posted 3× returns the *same* scan row
+- **first-ack-wins**: supervisor ack → 200, second ack → **409**; guard ack → 403
+- **incident idempotency**: same `client_id` twice → same incident id
+- **Java worker over the real Redis stream** escalated the skipped checkpoint:
+  `round_missed` notification present in `GET /notifications`
+
+**Monitoring.** `promtool check rules /etc/prometheus/alerts.yml` → **SUCCESS: 2 rules
+found** (the check deferred since Phase 5). Scrape target `rounds-api` = **health `up`**.
+Both rules `health=ok` and evaluating every 15 s. The API does emit the exact series
+the alerts reference (`http_requests_total{status="2xx"}`, `http_request_duration_seconds_bucket`).
+Under sustained load **`SLO2_ApiLatencyP95` transitioned inactive → pending → firing**
+(active since 15:59:07Z), i.e. the alert path is proven end to end on real data, not
+just parsed. Grafana 13.3.2 healthy, Prometheus datasource auto-provisioned, and the
+`Rounds API` dashboard imported automatically into the `Rounds` folder.
+
+**Phase 7 drills (all measured).**
+- **Backup/restore**: `pg_dump -Fc` → **2.0 s**, 28,803-byte dump; `TRUNCATE` of every
+  table verified 0 rows; `pg_restore --data-only` → **0.7 s**, row counts back to
+  `users=3 sites=2 checkpoints=8 routes=2`. RTO on this dataset is sub-second; the only
+  wart is a `alembic_version` duplicate-key warning (data-only restore into an existing
+  schema) — the rows all come back.
+- **Pod-kill**: deleted the api and worker pods; both recreated by their ReplicaSets and
+  Ready in **55 s**, worker rejoined the `rounds-worker` consumer group and kept
+  consuming. No crashloop, no data loss.
+- **Load** (stdlib HTTP/1.1 generator over NodePort; note the harness opens **one TCP
+  connection per request**, so these are a floor, not a ceiling):
+  `/healthz` — 75 req/s @ c=5, **144 req/s @ c=50** (p50 317 ms, p95 619 ms, p99 704 ms,
+  100% 200s); `/readyz` — 23 req/s @ c=20 (p50 861 ms, p95 1163 ms) because every
+  request pings Postgres **and** Redis. Zero 5xx at any concurrency.
+
+**Deployment deviation (honest).** The three images were **built locally in the distro**
+and `kind load`ed instead of pulled from GHCR: the installed `gh` token carries
+`repo, workflow, gist, read:org` but **not `read:packages`**, so a private-package pull
+is not possible without a PAT. The chart was left untouched (built images are tagged
+with its exact refs, `ghcr.io/28errors/rounds-{api,web,worker}:main`, and
+`pullPolicy: IfNotPresent`). Dockerfiles were also exercised for real as a side effect
+(api pip install, web `npm ci` + build, worker maven shade → 224 MB / 78.7 MB / 308 MB).
+
+**Also verified:** the web image serves the built SPA from nginx — `GET /` → 200
+(509-byte shell, `id="root"`), `/assets/index-*.js` → 200 (306 KB), `/sw.js` → 200.
+
+**Where the Prometheus/Grafana manifests live.** The monitoring stack was deployed from
+`deploy/monitoring/prometheus.yml`, `alerts.yml` and the dashboard JSON mounted into
+pods via ConfigMaps generated directly from those files (single source of truth), driven
+by manifests kept **outside the repo** in the orchestration directory. Committing a
+`deploy/monitoring/k8s/` manifest set is an open option, not a claim.
+
 ## How to run right now
 
 API + data:
@@ -132,10 +196,30 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
 
 ## Known issues / honest gaps
 
-- **Compose live verification deferred**: virtualization is disabled on the dev
-  machine, so `docker compose up` (real Postgres + Redis) has not been executed; the
-  compose files + Dockerfile are review-verified only. Unit/integration coverage runs
-  on SQLite + fakeredis (ADR-0003). This flag clears when the compose gate passes.
+- **Compose live verification deferred**: `docker compose up` (real Postgres + Redis) has
+  still not been executed — Docker only became available on this machine on 2026-12-03
+  (the WSL2/Hyper-V stack was broken by a third-party tweak tool: `hypervisorlaunchtype`
+  Off, the `HvHost` service disabled, and the `ROOT\VID\0000` device disabled; all three
+  repaired). The compose files remain review-verified only, however the **kind path is now
+  fully live-verified** (Phase 5/6/7 above), which exercises the same images and services
+  against real Postgres + Redis. Unit/integration coverage still runs on SQLite +
+  fakeredis (ADR-0003).
+- **GHCR pull path not exercised**: CI pushes images to GHCR, but the local `gh` token has
+  no `read:packages` scope, so the cluster run used locally built images tagged with the
+  chart's refs (`kind load`). Pulling the CI artifacts in-cluster is unverified.
+- **No Alertmanager**: the SLO rules evaluate and fire in Prometheus (proven under load),
+  but nothing routes or delivers those alerts — there is no Alertmanager, receiver, or
+  notification channel. That is Phase 8+/out of current scope and is not claimed.
+- **Restore drill used `--data-only`**: restoring into an existing (truncated) schema
+  returns every row but emits an `alembic_version` duplicate-key warning. A full
+  `pg_restore --clean --create` against a wiped database is the production shape and was
+  not executed.
+- **The kind cluster is not left running**: the WSL2 VM on this host restarts
+  unpredictably (post-repair virtualization on a laptop with a game optimizer installed),
+  so the cluster is a verification environment, not a standing deployment. Recreating it
+  takes ~20 minutes (see the handoff).
+- Multi-replica worker dedupe was proven in the Phase 3 full-stack demo, not re-proven
+  in-cluster (the chart runs one worker replica by default).
 - Concurrent identical `client_id` requests are handled by replay on unique-index
   violation; not tested under true parallel load.
 - Machine JDK is 1.8 and Maven is absent — Phase 3 requires Temurin JDK 21 + Maven

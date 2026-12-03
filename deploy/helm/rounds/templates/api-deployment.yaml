@@ -48,11 +48,21 @@ spec:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
+            # /readyz pings Postgres + Redis, so it is not a 1-second call under load.
+            # Unset timeouts inherit the 1s default (measured: the probe timed out at 1s
+            # while the handlers were still healthy).
+            timeoutSeconds: 3
+            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
             initialDelaySeconds: 15
-            periodSeconds: 20
+            periodSeconds: 30
+            # A 1s liveness timeout restarts healthy pods under load: the probe timed out,
+            # three failures killed the container, and clients saw connection resets.
+            # Liveness exists to catch a dead process, not a busy one.
+            timeoutSeconds: 3
+            failureThreshold: 5
           resources:
             {{- toYaml .Values.api.resources | nindent 12 }}

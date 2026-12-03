@@ -63,6 +63,22 @@ it up is not counted. So this SLO tracks server-side handler latency, not
 user-perceived latency, and the two diverge under connection churn. Any capacity
 claim must come from a keep-alive client measuring end to end.
 
+**And it cannot see connection-level failures at all.** In a second 13-minute soak
+(c=20) the client attempted 48,012 requests: **40,509 succeeded and 7,503 failed at
+the connection level** — a **15.6% client-observed failure rate** — while Prometheus
+recorded **zero 5xx** for the same period, so `SLO1` stayed green throughout. A request
+that never reaches a handler is never counted as an error by the app.
+
+That gap hid a real bug: the chart's probes had **no `timeoutSeconds`**, so they inherited
+the 1-second default. Under load `/healthz` took longer than 1 s, three liveness failures
+killed a perfectly healthy container (`Container api failed liveness probe, will be
+restarted`), and clients saw resets. Fixing the probes (3 s timeout; liveness
+`periodSeconds: 30`, `failureThreshold: 5`) eliminated the restarts, and the same 60-concurrent
+load went from **15.6% failed requests to 0.38%** with max latency down from 5.5 s to 1.1 s.
+The lesson holds either way: server-side metrics described a "healthy" service the whole
+time it was dropping one in six client connections. User-facing availability needs a
+client-side or ingress measurement, which this stack does not yet have.
+
 ## Known gaps (recorded honestly)
 
 1. **The alert-worker exposes no metrics.** No Lettuce/JVM scrape job, no

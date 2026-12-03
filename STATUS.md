@@ -147,6 +147,16 @@ just parsed. Grafana 13.3.2 healthy, Prometheus datasource auto-provisioned, and
   39 req/s average**, p50 313 ms, p95 1101 ms, p99 1352 ms, max 2608 ms. No pod restarts,
   no 5xx, no connection errors; this is the run that carried `SLO2_ApiLatencyP95` across
   its 10-minute `for:` window into `state=firing`.
+- **A second soak exposed the limits of both SLOs, and then a real chart bug** (13 min,
+  c=20): 48,012 attempts → **40,509 OK but 7,503 client-side connection failures (15.6%)**,
+  while Prometheus recorded **zero 5xx** and SLO-1 stayed green. Root cause: the api
+  chart's probes had **no `timeoutSeconds`**, inheriting the 1-second default, so under
+  load three liveness timeouts **killed a healthy container** (`Container api failed
+  liveness probe, will be restarted`). Fixed in the chart (3 s probe timeout, liveness
+  `periodSeconds: 30` / `failureThreshold: 5`); the same 60-concurrency load then produced
+  **0 restarts and 0.38% failed requests** (71/18,745) with max latency 1.1 s instead of
+  5.5 s. Requests that never reach a handler are invisible to the app's metrics — the SLOs
+  describe handler behaviour, not user-perceived availability. Detail in `docs/slo.md`.
 
 **Deployment deviation (honest).** The three images were **built locally in the distro**
 and `kind load`ed instead of pulled from GHCR: the installed `gh` token carries

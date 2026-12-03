@@ -143,6 +143,10 @@ just parsed. Grafana 13.3.2 healthy, Prometheus datasource auto-provisioned, and
   `/healthz` — 75 req/s @ c=5, **144 req/s @ c=50** (p50 317 ms, p95 619 ms, p99 704 ms,
   100% 200s); `/readyz` — 23 req/s @ c=20 (p50 861 ms, p95 1163 ms) because every
   request pings Postgres **and** Redis. Zero 5xx at any concurrency.
+- **Sustained soak**: 13 minutes at c=20 on `/readyz` — **30,404 requests, 100% HTTP 200,
+  39 req/s average**, p50 313 ms, p95 1101 ms, p99 1352 ms, max 2608 ms. No pod restarts,
+  no 5xx, no connection errors; this is the run that carried `SLO2_ApiLatencyP95` across
+  its 10-minute `for:` window into `state=firing`.
 
 **Deployment deviation (honest).** The three images were **built locally in the distro**
 and `kind load`ed instead of pulled from GHCR: the installed `gh` token carries

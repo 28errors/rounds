@@ -231,8 +231,8 @@ npm run dev                                # PWA dev server on http://localhost:
 Worker (Java 21 + Maven, dev-machine setup):
 
 ```bash
-export JAVA_HOME='/home/user/opt/jdk-21'      # parent-installed user-dir zips
-export PATH="/home/user/opt/bin:$PATH"       # mvn wrapper (stock mvn is broken in git-bash here)
+export JAVA_HOME="/path/to/jdk-21"                # JDK 21 anywhere; Maven wrapper in opt/bin on this dev box
+export PATH="$JAVA_HOME/bin:$PATH"
 cd alert-worker
 mvn -q test                                      # 18 worker tests
 cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack demo

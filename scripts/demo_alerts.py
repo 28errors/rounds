@@ -29,7 +29,11 @@ ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "api"
 WORKER_DIR = ROOT / "alert-worker"
 PY = API / ".venv" / "Scripts" / "python.exe"
-JAVA = Path("/home/user/opt/jdk-21/bin/java.exe")
+if not PY.exists():  # non-Windows / POSIX venv layout
+    PY = API / ".venv" / "bin" / "python"
+
+_java_home = os.environ.get("JAVA_HOME")
+JAVA = (Path(_java_home) / "bin" / ("java.exe" if os.name == "nt" else "java")) if _java_home else Path("java")
 DB = API / "demo.db"
 API_PORT, REDIS_PORT = 8010, 6390
 ESCALATION_S = 8

@@ -18,24 +18,18 @@ metrics and two SLOs.
 
 ## What works
 
-Phases 1 to 8 are done and the status file stays honest about the rest. In short:
-
 - the API, database and auth, with rotating refresh tokens and idempotent writes (64 tests,
   96% line coverage)
-- the offline-first PWA, with an IndexedDB outbox and an e2e that goes offline and back
-  (37 tests plus Playwright)
-- the Java worker, escalating missed rounds to guard, supervisor and admins without
-  duplicate alerts (18 tests, proven with two replicas, with the caveat noted in
-  `STATUS.md`)
-- four CI pipelines with lint, tests, pip-audit, npm audit, Trivy, OWASP and gitleaks, all
-  canary-proven
-- a Helm chart that installs on a real kind cluster, running migrations from an
-  initContainer before the api starts
-- Prometheus scraping the api, two SLO rules that were observed firing, Alertmanager
-  delivering them to a webhook receiver, and a Grafana dashboard
-- a backup and restore drill, a pod kill, and load and soak tests with the numbers recorded
+- the offline-first PWA, with an IndexedDB outbox and a Playwright test that goes offline and
+  comes back (37 unit tests)
+- the Java worker, escalating missed rounds to guard, supervisor and admins without duplicate
+  alerts (18 tests)
+- four CI pipelines with lint, tests, pip-audit, npm audit, Trivy, OWASP and gitleaks
+- a Helm chart that installs on a kind cluster and runs migrations before the api starts
+- Prometheus scraping the api, two SLOs, alerts delivered through Alertmanager, and a Grafana
+  dashboard
+- a backup and restore drill, a pod kill, and load and soak runs
 
-`STATUS.md` has the measurements, including the parts that failed.
 
 ## Run it
 
@@ -62,23 +56,9 @@ cd web && npm test
 cd alert-worker && mvn -q test
 ```
 
-## Docs
+## Not finished
 
-- `STATUS.md`: what is verified, what is not, with the numbers
-- `docs/architecture.md`: components and data flow
-- `docs/decisions/`: four ADRs covering tokens, idempotency, test strategy and the event
-  stream
-- `docs/threat-model.md`: assets, actors, mitigations
-- `docs/slo.md`: the two SLOs and what they do not measure
-- `docs/runbooks/alert-response.md`: what to do when one fires
-- `docs/openshift.md`: what would change on OpenShift (analysis, not executed)
-- `docs/ai-assistant.md`: a local model evaluated, and why it was not shipped
-- `docs/failures.md`: every defect and dead end, with its cause and fix
+Images were built locally rather than pulled from GHCR. The alert receiver is a dev sink, not
+paging. The SLOs measure handler time rather than what a user feels. The camera scan path has
+only been tried by hand. The incident drafting assistant was evaluated and left out.
 
-## Honest state
-
-The gaps are listed in `STATUS.md` rather than here, because the list keeps changing. The
-short version: images were built locally rather than pulled from GHCR, the alert receiver is
-a dev sink rather than paging, the SLOs measure handler time rather than what a user feels,
-the OpenShift work is a document, the assistant is an evaluation, and the camera scan path
-has only been tried by hand.

@@ -5,7 +5,7 @@ honestly reported.
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | API, database, auth | ✅ done — suite green; live compose check deferred (below) |
+| 1 | API, database, auth | ✅ done — suite green; **compose stack live-verified** (db, redis, migrate, api, worker) |
 | 2 | Frontend PWA | ✅ done — 37 web tests + offline e2e green; camera path device-test pending |
 | 3 | Java alert-worker | ✅ done — 18 worker tests + full-stack demo green (two replicas, no double alerts) |
 | 4 | CI/CD + security scanning | ✅ done — all four pipelines green on main (api 2m27s, web 1m44s, worker incl. OWASP/NVD 6m11s, security 12s) |
@@ -200,14 +200,24 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
 
 ## Known issues / honest gaps
 
-- **Compose live verification deferred**: `docker compose up` (real Postgres + Redis) has
-  still not been executed — Docker only became available on this machine on 2026-12-03
-  (the WSL2/Hyper-V stack was broken by a third-party tweak tool: `hypervisorlaunchtype`
-  Off, the `HvHost` service disabled, and the `ROOT\VID\0000` device disabled; all three
-  repaired). The compose files remain review-verified only, however the **kind path is now
-  fully live-verified** (Phase 5/6/7 above), which exercises the same images and services
-  against real Postgres + Redis. Unit/integration coverage still runs on SQLite +
-  fakeredis (ADR-0003).
+- ✅ **Compose live verification CLOSED (2026-12-03).** `docker compose up` now runs the
+  full stack — db, redis, a one-shot `migrate` (alembic `0001 → 0002`), api, worker.
+  It had never been executed, and running it found **two real bugs** that review could
+  not:
+  1. **api dialled the wrong host.** The service inherited `DATABASE_URL`/`REDIS_URL`
+     from `.env` (`localhost:5432`, `localhost:6379`) with no override, so inside the
+     container it would have talked to *itself*. The worker had always overrode its
+     URLs, which is why nobody noticed the api did not.
+  2. **No migration step.** The api image's CMD is uvicorn only, so `up` produced a
+     healthy-looking API against an **empty database**. Added a `migrate` service
+     (same build, `alembic upgrade head`) with `api` gated on
+     `service_completed_successfully`, mirroring the chart's initContainer.
+  Also added the api healthcheck that this file never had (and STATUS had flagged),
+  and switched `worker` to `depends_on: api: service_healthy`. Verified: 12/12 live
+  checks (login → round → 3 scans → complete with a skipped checkpoint) and the
+  compose Java worker raised `round_missed` over real Redis.
+- Unit/integration coverage still runs on SQLite + fakeredis (ADR-0003) — unchanged;
+  compose is the dev path, the tests were never meant to need it.
 - **GHCR pull path not exercised**: CI pushes images to GHCR, but the local `gh` token has
   no `read:packages` scope, so the cluster run used locally built images tagged with the
   chart's refs (`kind load`). Pulling the CI artifacts in-cluster is unverified.
@@ -246,10 +256,12 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   auto-inject secrets) completed the first full NVD download and the job passed
   (20:55:48Z). Trivy's Java scan remains the redundant second gate (it caught
   the jackson/netty findings before OWASP was keyed).
-- Phase 3: consumer-group + dedupe semantics were verified against a fakeredis TCP
-  server; the real-Redis/compose run (and the worker image build) remains deferred
-  with virtualization.
+- ✅ Phase 3: consumer-group + dedupe semantics were verified against a fakeredis TCP
+  server; **both** the compose stack and the kind cluster have since run the worker
+  against real Redis (and the worker image is built in both paths), so this is closed
+  for the single-replica case. Multi-replica dedupe in a cluster is still only proven by
+  the Phase 3 demo.
 - Phase 3: alarm escalation (levels 2/3 for unacknowledged alarms) is unit-tested
   and shares the round-missed ladder code, but was not exercised in the live demo.
-- The compose worker service uses `depends_on: api: service_started` (the api
-  service has no healthcheck yet); revisit when compose is first executed.
+- ✅ The compose worker `depends_on` is now `api: service_healthy`, and the api has a
+  healthcheck (both added with the compose fix above) — no longer an open item.

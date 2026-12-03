@@ -1,5 +1,11 @@
-# Local dev only. Image digests are to be pinned once Docker is available on the dev
-# machine; this file is review-verified, not yet executed.
+# Local dev only. Verified by `docker compose up` on 2026-12-03 (see STATUS.md);
+# image digests are still floating tags - pin them when this becomes more than a
+# dev convenience.
+#
+# api/worker must NOT inherit the host-facing URLs from .env: inside the compose
+# network the database is `db` and the cache is `redis`, not localhost. `migrate`
+# reuses the api image to run alembic before the api starts - the compose
+# equivalent of the chart's initContainer.
 services:
   db:
     image: postgres:16-alpine
@@ -23,9 +29,23 @@ services:
       timeout: 3s
       retries: 10
 
+  migrate:
+    build: ../../api
+    command: ["alembic", "upgrade", "head"]
+    env_file: ../../.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://rounds:rounds_dev@db:5432/rounds
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   api:
     build: ../../api
     env_file: ../../.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://rounds:rounds_dev@db:5432/rounds
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
@@ -33,6 +53,15 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz').read()\""
+      interval: 10s
+      timeout: 3s
+      retries: 5
 
   worker:
     build: ../../alert-worker
@@ -45,7 +74,7 @@ services:
       redis:
         condition: service_healthy
       api:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   pgdata:

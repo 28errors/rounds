@@ -12,7 +12,7 @@ honestly reported.
 | 5 | Kubernetes (kind) | ✅ done — kind v1.34.0 live install; chart 13 resources; alembic initContainer ran against real Postgres; **22/22 live API checks** in-cluster |
 | 6 | Monitoring (Prometheus/Grafana) | ✅ done — promtool 0 errors; scrape target `up`; both SLO rules evaluating; **SLO-2 fired** under sustained load; Grafana 13.3.2 with the dashboard auto-imported |
 | 7 | Backup, recovery, HA | ✅ done — pg_dump/pg_restore drill (2.0 s / 0.7 s, row counts verified), pod-kill recovery 55 s, load test with real numbers |
-| 8 | Optional (OpenShift / AI assistant) | pending |
+| 8 | Optional (OpenShift / AI assistant) | ✅ done — `docs/openshift.md` deployment-gap audit (analysis only, not executed); `docs/ai-assistant.md` with a **measured** local evaluation (granite3.1-dense:2b) that found a fabricated-join failure; assistant deliberately NOT shipped |
 
 ## Phase 1 — what is verified
 
@@ -175,6 +175,36 @@ pods via ConfigMaps generated directly from those files (single source of truth)
 by manifests kept **outside the repo** in the orchestration directory. Committing a
 `deploy/monitoring/k8s/` manifest set is an open option, not a claim.
 
+## Phase 8 — OpenShift audit + local assistant evaluation
+
+Both deliverables are documented and neither pretends to be more than it is.
+
+**`docs/openshift.md` — deployment-gap audit, analysis only (not executed).** OpenShift's
+default `restricted-v2` SCC runs containers as an arbitrary UID with no capabilities and no
+ports below 1024, which collides with three things here: nginx listening on :80
+(`nginx:stable-alpine`), the official postgres/redis images that expect to `chown` their
+volumes, and fixed-`USER` images whose UID is overridden. The doc lists each gap with the
+specific change (unprivileged nginx on 8080, fsGroup/bitnami images, `Route` instead of
+`Ingress`, GHCR pull secret) and states plainly that nothing in it was run on a cluster.
+
+**`docs/ai-assistant.md` — measured evaluation, assistant not shipped.** Ran
+`granite3.1-dense:2b` locally (Ollama, 1.6 GB download, 2.0 GB resident, CPU/iGPU, no
+account) against a read-only snapshot of this cluster's data:
+
+- **86.1 tok/s** generation, but **83.2 s** wall clock for a 1,055-token prompt — cost is
+  prompt ingestion, so the design must send an aggregate, not a dump;
+- it **refused correctly** on an absent site ("not in data") in 0.9 s;
+- it **fabricated a join**: it reported round `d1e0fd05…` as being at Northgate Plaza,
+  when the database shows both rounds belong to Harborview Offices. Every id it printed
+  was real — only the *relationship* was invented, which is the failure mode that looks
+  verifiable and isn't.
+
+That single failure is the phase's useful output: it fixes the design requirements
+(pre-joined provenance-tagged rows, id-citation on every claim, refusal instruction kept,
+server-side aggregation, an eval harness before shipping) and it is why no assistant
+endpoint, prompt, or model exists in the application. The assistant remains read-only by
+design — per the standing rule, no AI path may write to the database.
+
 ## How to run right now
 
 API + data:
@@ -241,15 +271,15 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
   too (`status=resolved`), which proves routing + `send_resolved` independent of rule
   timing. The rule path was separately observed going `inactive → pending → firing` in
   Prometheus under load (activeAt 15:59:07Z), *before* Alertmanager existed.
-- **The combination (real SLO rule → Alertmanager → receiver) was NOT captured in a single
-  run**, and the reason is worth knowing: in the follow-up run, sustained 60-concurrency
-  load produced ~700–900 ms *client-side* latency per request while the server-side
-  histogram p95 stayed at **0.48 s** — under the 500 ms threshold, so the rule correctly
-  stayed `inactive`. The generator opens a new TCP connection per request, so time spent
-  queued at the accept backlog never reaches `prometheus_fastapi_instrumentator`, which
-  measures handler time only. The SLO therefore describes handler latency, not
-  user-perceived latency, and the two diverge under connection churn. Recorded in
-  `docs/slo.md`; verifying the combined path needs a keep-alive load generator.
+- ✅ **The full chain is now captured in one run** (keep-alive generator, 100 concurrent
+  persistent connections): server-side handler p95 rose to **1.0 s**, `SLO2_ApiLatencyP95`
+  went `pending` → **`firing`** (activeAt 17:22:07Z, firing from 17:32:07Z), Alertmanager
+  showed it `active` ("SLO-2 breach: P95 latency above 500ms over 10m"), and the receiver
+  logged `WEBHOOK status=firing alerts=['SLO2_ApiLatencyP95']`.
+  Why it took a second harness: the earlier generator opened **one TCP connection per
+  request**, so its time was dominated by accept-queue waits the instrumentator never sees
+  (clients 700–900 ms vs a 0.48 s handler p95). Holding connections open moved the SLO's
+  own measurement, which is what the alert is defined on.
 - The receiver URL (`http://alert-sink:8080/alerts`) points at a **dev sink pod** that
   logs webhook payloads — it is the delivery proof, not a paging system. Production swaps
   `receivers[0].webhook_configs[0].url` for Slack/PagerDuty/Teams; nothing else changes.

@@ -73,6 +73,7 @@ cd alert-worker && mvn -q test
 - `docs/runbooks/alert-response.md`: what to do when one fires
 - `docs/openshift.md`: what would change on OpenShift (analysis, not executed)
 - `docs/ai-assistant.md`: a local model evaluated, and why it was not shipped
+- `docs/failures.md`: every defect and dead end, with its cause and fix
 
 ## Honest state
 

@@ -256,7 +256,9 @@ cd ../api && ./.venv/Scripts/python.exe ../scripts/demo_alerts.py   # full-stack
 
 ## Known issues and honest gaps
 
-Closed items stay listed, because closing them changed the code.
+Closed items stay listed, because closing them changed the code. `docs/failures.md` is the
+full catalogue of every defect and dead end hit while building this, including the ones that
+are closed, with the cause and the fix for each.
 
 - Compose verification is closed. `docker compose up` now runs db, redis, a one-shot
   `migrate` service running alembic 0001 then 0002, the api and the worker. Running it for

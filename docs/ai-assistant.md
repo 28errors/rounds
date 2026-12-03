@@ -74,6 +74,13 @@ live cluster. The original run is included for comparison.
 | re-run: the same arrays plus `routes`, so the join is derivable in two hops | still wrong on one of the two rounds, `c39e6787` at Northgate Plaza, and the sentence claims the `route_id` says so |
 | re-run: one row per round carrying `site_id` and `site_name` | both rounds correct, nothing inferred |
 
+Across four seeds the separate-array context scored 4 of 8 relationship checks, and the
+pre-joined context scored 8 of 8. More revealing than the rate: on all four seeds the same
+round was wrong. `c39e6787` is the first round in the array and Northgate Plaza is the first
+site, and the model bound them to each other while getting the second pair right. It is not
+guessing at random. It is aligning the two arrays by position and presenting that as an
+identifier match.
+
 The first snapshot had no `routes` array at all, so `route_id` pointed at nothing in the
 context. That is the worst case: the relation is absent. Adding routes makes it derivable,
 but the model has to match two UUIDs across three arrays, and it got one of two wrong.

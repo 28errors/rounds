@@ -152,3 +152,45 @@ def test_auth_boundaries(api, db, seed, make_user, auth_headers, fake_redis):
     assert api.get(f"/rounds/{round_id}", headers=auth_headers(guard)).status_code == 200
 
     assert db.exec(select(Round)).all()[0].guard_id == guard.id
+
+def test_dev_tokens_hidden_when_disabled(api, seed, make_user, auth_headers, monkeypatch):
+    from app.core.config import get_settings
+
+    seed()
+    guard = make_user("guard")
+    round_ = api.post("/rounds", json={"route_id": str(seed()[1].id)}, headers=auth_headers(guard))
+    monkeypatch.setattr(get_settings(), "dev_scan_helpers", False)
+    response = api.get(f"/dev/rounds/{round_.json()['id']}/tokens", headers=auth_headers(guard))
+    assert response.status_code == 404
+
+
+def test_dev_tokens_lists_route_checkpoints(api, seed, make_user, auth_headers, monkeypatch):
+    from app.core.config import get_settings
+
+    _, route, checkpoints = seed()
+    guard = make_user("guard")
+    started = api.post("/rounds", json={"route_id": str(route.id)}, headers=auth_headers(guard))
+    round_id = started.json()["id"]
+
+    monkeypatch.setattr(get_settings(), "dev_scan_helpers", True)
+    response = api.get(f"/dev/rounds/{round_id}/tokens", headers=auth_headers(guard))
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["position"] for row in rows] == [1, 2, 3]
+    assert [row["qr_token"] for row in rows] == [cp.qr_token for cp in checkpoints]
+    assert all(row["scanned"] is False for row in rows)
+
+    first = rows[0]["qr_token"]
+    scan = api.post(
+        f"/rounds/{round_id}/scan-token",
+        json={
+            "qr_token": first,
+            "scanned_at": datetime.now(UTC).isoformat(),
+            "client_id": uuid4().hex,
+        },
+        headers=auth_headers(guard),
+    )
+    assert scan.status_code == 201
+
+    after = api.get(f"/dev/rounds/{round_id}/tokens", headers=auth_headers(guard)).json()
+    assert after[0]["scanned"] is True

@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_DEV_TOOLS=
+ENV VITE_DEV_TOOLS=$VITE_DEV_TOOLS
 RUN npm run build
 
 # Floating stable tag + the CI image job's pull:true keep the alpine base patched

@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from app.core.config import get_settings
 from app.core.db import get_redis, get_session, utcnow
 from app.core.events import publish
 from app.core.security import get_current_user, require_role
@@ -377,6 +378,37 @@ def _record_scan(
         },
     )
     return _scan_body(scan)
+
+
+@router.get("/dev/rounds/{round_id}/tokens")
+def dev_round_tokens(
+    round_id: UUID,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_role("guard")),
+) -> list[dict]:
+    if not get_settings().dev_scan_helpers:
+        raise HTTPException(status_code=404, detail="not_found")
+    round_ = _round_or_404(session, round_id, user)
+    rows = session.exec(
+        select(RouteCheckpoint, Checkpoint)
+        .join(Checkpoint, Checkpoint.id == RouteCheckpoint.checkpoint_id)
+        .where(RouteCheckpoint.route_id == round_.route_id)
+        .order_by(RouteCheckpoint.position)
+    ).all()
+    scanned = {
+        scan.checkpoint_id
+        for scan in session.exec(select(Scan).where(Scan.round_id == round_.id)).all()
+    }
+    return [
+        {
+            "id": str(checkpoint.id),
+            "name": checkpoint.name,
+            "position": link.position,
+            "qr_token": checkpoint.qr_token,
+            "scanned": checkpoint.id in scanned,
+        }
+        for link, checkpoint in rows
+    ]
 
 
 @router.post("/rounds/{round_id}/scans", response_model=None, status_code=201)

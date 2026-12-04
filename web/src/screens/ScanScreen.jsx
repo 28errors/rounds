@@ -14,7 +14,9 @@ export default function ScanScreen() {
   const [tokenInput, setTokenInput] = useState('');
   const [recent, setRecent] = useState([]);
   const [error, setError] = useState(null);
+  const [devBusy, setDevBusy] = useState(false);
   const videoRef = useRef(null);
+  const devTools = import.meta.env.DEV || import.meta.env.VITE_DEV_TOOLS === '1';
 
   useEffect(() => {
     let alive = true;
@@ -158,6 +160,26 @@ export default function ScanScreen() {
     }
   }
 
+  async function onSimulateScan() {
+    if (!round) return;
+    setDevBusy(true);
+    setError(null);
+    try {
+      const list = await apiFetch(`/dev/rounds/${round.id}/tokens`);
+      const queued = new Set(recent.map((entry) => entry.token));
+      const next = (list || []).find((cp) => !cp.scanned && !queued.has(cp.qr_token));
+      if (!next) {
+        setError('every checkpoint on this round is already scanned');
+        return;
+      }
+      await submitToken(next.qr_token);
+    } catch (err) {
+      setError(err.message || 'The simulate button needs DEV_SCAN_HELPERS=1 on the api.');
+    } finally {
+      setDevBusy(false);
+    }
+  }
+
   function onManualScan(event) {
     event.preventDefault();
     const token = extractToken(tokenInput);
@@ -194,6 +216,14 @@ export default function ScanScreen() {
             />
             <button type="submit" style={{ marginTop: 12 }}>Scan</button>
           </form>
+          {devTools ? (
+            <div className="card">
+              <p className="muted">Test helper</p>
+              <button type="button" onClick={onSimulateScan} disabled={devBusy}>
+                {devBusy ? 'Scanning…' : 'Simulate scan'}
+              </button>
+            </div>
+          ) : null}
           {recent.length > 0 ? (
             <div>
               <p className="muted">Recent scans</p>

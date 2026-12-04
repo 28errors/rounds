@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     scan_base_url: str = "https://scan.example.invalid"
     worker_token: str = ""
     cors_origins: Annotated[list[str], NoDecode] = []
+    dev_scan_helpers: bool = False
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -14,7 +14,7 @@ vi.mock('../src/auth/AuthContext.jsx', () => ({
 
 import SupervisorDashboardScreen from '../src/screens/SupervisorDashboardScreen.jsx';
 
-const ROUNDS_PATH = '/rounds?status=in_progress';
+const ROUNDS_PATH = '/rounds';
 
 const rounds = [
   {
@@ -23,6 +23,14 @@ const rounds = [
     due_by: '2026-12-01T10:15:00Z',
     scan_count: 3,
     status: 'in_progress',
+  },
+  {
+    id: 'r2',
+    guard_name: 'Marcus Reed',
+    due_by: '2026-12-01T09:00:00Z',
+    completed_at: '2026-12-01T09:04:00Z',
+    scan_count: 4,
+    status: 'completed',
   },
 ];
 
@@ -116,6 +124,15 @@ describe('SupervisorDashboardScreen', () => {
 
     expect(screen.getByText('Door left open')).toBeInTheDocument();
     expect(screen.getByText('Parking lot lamp flickering')).toBeInTheDocument();
+  });
+
+  it('shows finished rounds, not just live ones', async () => {
+    render(<SupervisorDashboardScreen />);
+    await settle();
+
+    expect(screen.getByRole('heading', { name: 'Recent rounds' })).toBeInTheDocument();
+    expect(screen.getByText('Marcus Reed')).toBeInTheDocument();
+    expect(screen.getByText('completed')).toBeInTheDocument();
   });
 
   it('acknowledges an alarm then reloads the alarm list', async () => {

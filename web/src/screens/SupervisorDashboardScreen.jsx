@@ -38,7 +38,7 @@ export default function SupervisorDashboardScreen() {
   const loadLive = useCallback(async () => {
     try {
       const [nextRounds, nextAlarms] = await Promise.all([
-        apiFetch('/rounds?status=in_progress'),
+        apiFetch('/rounds'),
         apiFetch('/alarms'),
       ]);
       setRounds(nextRounds || []);
@@ -92,6 +92,9 @@ export default function SupervisorDashboardScreen() {
     }
   }
 
+  const liveRounds = rounds.filter((round) => round.status === 'in_progress');
+  const recentRounds = rounds.filter((round) => round.status !== 'in_progress').slice(0, 5);
+
   const term = search.trim().toLowerCase();
   const reports = term
     ? incidents.filter((incident) =>
@@ -113,14 +116,33 @@ export default function SupervisorDashboardScreen() {
 
       <section>
         <h2>Live rounds</h2>
-        {rounds.length === 0 ? (
+        {liveRounds.length === 0 ? (
           <p className="muted">No rounds in progress</p>
         ) : (
-          rounds.map((round) => (
+          liveRounds.map((round) => (
             <div className="card" key={round.id}>
               <strong>{round.guard_name}</strong>
               <p className="muted">Due {clock(round.due_by)}</p>
               <span className="badge">{round.scan_count} scans</span>
+            </div>
+          ))
+        )}
+      </section>
+
+      <section>
+        <h2>Recent rounds</h2>
+        {recentRounds.length === 0 ? (
+          <p className="muted">No finished rounds yet</p>
+        ) : (
+          recentRounds.map((round) => (
+            <div className="card" key={round.id}>
+              <strong>{round.guard_name}</strong>{' '}
+              <span className={`badge ${round.status === 'missed' ? 'danger' : 'ok'}`}>
+                {round.status}
+              </span>
+              <p className="muted">
+                {round.scan_count} scans, finished {clock(round.completed_at)}
+              </p>
             </div>
           ))
         )}

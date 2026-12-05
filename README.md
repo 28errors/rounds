@@ -1,9 +1,5 @@
 # Rounds
 
-[![api](https://github.com/28errors/rounds/actions/workflows/api.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/api.yml)
-[![web](https://github.com/28errors/rounds/actions/workflows/web.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/web.yml)
-[![worker](https://github.com/28errors/rounds/actions/workflows/worker.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/worker.yml)
-[![security](https://github.com/28errors/rounds/actions/workflows/security.yml/badge.svg)](https://github.com/28errors/rounds/actions/workflows/security.yml)
 
 A patrol app for security teams. Guards scan checkpoints on their phone, including with no
 signal, and file incident reports that sync later. Supervisors hear about it when a round is
@@ -76,10 +72,4 @@ cd api && ./.venv/Scripts/python.exe -m pytest -q
 cd web && npm test
 cd alert-worker && mvn -q test
 ```
-
-## Not finished
-
-Images were built locally rather than pulled from GHCR. The alert receiver is a dev sink, not
-paging. The SLOs measure handler time rather than what a user feels. The camera scan path has
-only been tried by hand. The incident drafting assistant was evaluated and left out.
 
